@@ -9,10 +9,29 @@ optional SDKs out of the import path until actually selected.
 
 from __future__ import annotations
 
+import time
 from abc import ABC, abstractmethod
 
 from ..config import EmbeddingBackend, LLMBackend, Settings
 from ..errors import BackendError
+
+
+def call_with_retry(fn, *, retries: int = 4, base_delay: float = 8.0):
+    """Call ``fn`` with exponential backoff on rate-limit (429) errors.
+
+    Cloud free tiers throttle aggressively; transient 429s are retried with
+    increasing delay. Non-rate-limit errors propagate immediately.
+    """
+    for attempt in range(retries + 1):
+        try:
+            return fn()
+        except Exception as exc:  # noqa: BLE001 - inspect message to classify
+            text = str(exc)
+            is_rate_limit = "429" in text or "RESOURCE_EXHAUSTED" in text
+            if attempt < retries and is_rate_limit:
+                time.sleep(base_delay * (2 ** attempt))
+                continue
+            raise
 
 
 class EmbeddingProvider(ABC):

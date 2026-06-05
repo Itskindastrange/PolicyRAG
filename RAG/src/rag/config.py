@@ -56,11 +56,11 @@ class Settings(BaseSettings):
 
     # Embeddings
     embedding_backend: EmbeddingBackend = EmbeddingBackend.GEMINI
-    embedding_model: str = "text-embedding-004"
+    embedding_model: str = "gemini-embedding-001"
 
     # LLM
     llm_backend: LLMBackend = LLMBackend.GEMINI
-    llm_model: str = "gemini-2.0-flash"
+    llm_model: str = "gemini-2.5-flash-lite"
 
     # Chunking (word-count proxy for tokens)
     max_chunk_tokens: int = Field(default=350, ge=50, le=2000)

@@ -12,10 +12,11 @@ from __future__ import annotations
 
 from ..config import Settings
 from ..errors import BackendError
-from .base import EmbeddingProvider
+from .base import EmbeddingProvider, call_with_retry
 
 # Known output dimensions, so callers don't pay a probe embed to learn `dim`.
 _KNOWN_DIMS = {
+    "gemini-embedding-001": 3072,
     "text-embedding-004": 768,
     "text-embedding-3-small": 1536,
     "text-embedding-3-large": 3072,
@@ -47,11 +48,11 @@ class GeminiEmbeddings(EmbeddingProvider):
 
         client = self._get_client()
         try:
-            resp = client.models.embed_content(
+            resp = call_with_retry(lambda: client.models.embed_content(
                 model=self._model,
                 contents=texts,
                 config=types.EmbedContentConfig(task_type=task_type),
-            )
+            ))
         except Exception as exc:
             raise BackendError(f"Gemini embedding request failed: {exc}") from exc
         return [list(e.values) for e in resp.embeddings]

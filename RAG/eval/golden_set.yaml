@@ -60,7 +60,9 @@ cases:
   - id: leave_paternity
     question: "How many paternity leave days are granted?"
     expected_sections: ["4.2.c"]
-    numbers: [3]
+    # The document expresses this as "Three (03) working days", so assert the
+    # wording rather than a bare digit (which would also match ids/pages).
+    substrings: ["three", "03", "3 working", "3 day"]
     should_refuse: false
 
   - id: leave_compassionate

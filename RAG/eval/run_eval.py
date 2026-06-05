@@ -14,10 +14,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+import time
 from pathlib import Path
 
 import yaml
+
+# Inter-case delay to stay under cloud free-tier rate limits (RPM). Override
+# with RAG_EVAL_PACING_SECONDS=0 when using a paid tier or local backend.
+_PACING_SECONDS = float(os.environ.get("RAG_EVAL_PACING_SECONDS", "4"))
 
 # Make `rag` (src) and `metrics` (eval) importable when run as a script.
 _ROOT = Path(__file__).resolve().parents[1]
@@ -67,7 +73,9 @@ def run(use_judge: bool = False) -> int:
 
     rows = []
     answerable, refusals, numeric_cases, substring_cases = [], [], [], []
-    for case in cases:
+    for idx, case in enumerate(cases):
+        if idx and _PACING_SECONDS:
+            time.sleep(_PACING_SECONDS)
         ans = answerer.ask(case["question"])
         retrieved = [h.metadata.get("section_id", "?") for h in ans.retrieved]
         cited = [c.section_id for c in ans.citations]

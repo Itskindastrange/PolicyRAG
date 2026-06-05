@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from ..config import Settings
 from ..errors import BackendError
-from .base import LLMProvider
+from .base import LLMProvider, call_with_retry
 
 _TEMPERATURE = 0.0
 
@@ -39,14 +39,14 @@ class GeminiLLM(LLMProvider):
 
         client = self._get_client()
         try:
-            resp = client.models.generate_content(
+            resp = call_with_retry(lambda: client.models.generate_content(
                 model=self._model,
                 contents=user,
                 config=types.GenerateContentConfig(
                     temperature=_TEMPERATURE,
                     system_instruction=system,
                 ),
-            )
+            ))
         except Exception as exc:
             raise BackendError(f"Gemini generation failed: {exc}") from exc
         return (resp.text or "").strip()
