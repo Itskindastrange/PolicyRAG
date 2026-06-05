@@ -51,3 +51,25 @@ def test_index_served(client):
     r = client.get("/")
     assert r.status_code == 200
     assert "Analytiverse Policy Assistant" in r.text
+
+
+def test_security_headers_present(client):
+    r = client.get("/healthz")
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["x-frame-options"] == "DENY"
+    assert "default-src 'self'" in r.headers["content-security-policy"]
+
+
+def test_backend_error_returns_generic_detail(monkeypatch):
+    from rag.errors import BackendError
+
+    def boom(settings):
+        raise BackendError("Gemini failed at https://internal.host/v1 key=leaky")
+
+    monkeypatch.setattr(webapp, "build_answerer", boom)
+    webapp._answerer = None
+    r = TestClient(webapp.app, raise_server_exceptions=False).post("/api/ask", json={"question": "hi"})
+    assert r.status_code == 502
+    detail = r.json()["detail"]
+    assert "internal.host" not in detail and "leaky" not in detail
+    webapp._answerer = None

@@ -69,7 +69,8 @@ install Chroma's C++ ext with `ARCHFLAGS="-arch x86_64"`.
 - `pytest` must stay green (offline subset runs without any key).
 - Before claiming the system works end-to-end, run `python eval/run_eval.py`
   with a valid `GOOGLE_API_KEY` and confirm thresholds pass
-  (recall@k ≥ 0.8, numeric_faithfulness ≥ 0.9, refusal_recall ≥ 0.9, coverage == 7).
+  (hit_rate@k ≥ 0.8, answer_rate ≥ 0.9, numeric_faithfulness ≥ 0.9,
+  refusal_recall ≥ 0.9, coverage == 7).
 - When changing the chunker, re-check the real-PDF integration test in
   `tests/test_chunker.py` and the section ids referenced in `eval/golden_set.yaml`.
 

@@ -6,6 +6,8 @@ unit-tested without a model or a vector store.
 
 from __future__ import annotations
 
+import re
+
 
 def hit_at_k(retrieved: list[str], expected: list[str], k: int) -> float:
     """1.0 if any expected section id appears in the top-k retrieved, else 0.0.
@@ -27,9 +29,14 @@ def mrr(retrieved: list[str], expected: list[str]) -> float:
 
 
 def numbers_present(text: str, numbers: list) -> bool:
-    """True if every expected number appears as a substring of ``text``."""
+    """True if every expected number appears as a standalone number in ``text``.
+
+    Digit-boundary matching (no adjacent digits) so ``30`` does not match
+    ``300`` and ``3`` does not match ``13``/``03``/``2023`` — preventing the
+    metric from being satisfied by incidental digits (page numbers, ids).
+    """
     t = text.lower()
-    return all(str(n).lower() in t for n in numbers)
+    return all(re.search(rf"(?<!\d){re.escape(str(n).lower())}(?!\d)", t) for n in numbers)
 
 
 def substrings_present(text: str, substrings: list[str]) -> bool:

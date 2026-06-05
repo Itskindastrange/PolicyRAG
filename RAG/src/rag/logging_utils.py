@@ -10,8 +10,13 @@ from __future__ import annotations
 import logging
 import os
 
-_SECRET_HINTS = ("key", "token", "secret", "password", "passwd", "credential")
+_SECRET_HINTS = ("key", "token", "secret", "password", "passwd", "credential", "auth", "bearer")
 _REDACTED = "***"
+
+
+def _sanitize_value(value) -> str:
+    """Flatten newlines/control chars so values can't forge extra log lines."""
+    return str(value).replace("\n", " ").replace("\r", " ").replace("\t", " ")
 
 
 def get_logger(name: str) -> logging.Logger:
@@ -40,5 +45,5 @@ def log_event(logger: logging.Logger, event: str, **fields) -> None:
     """
     parts = [f"event={event}"]
     for name, value in fields.items():
-        parts.append(f"{name}={_REDACTED if _is_secret(name) else value}")
+        parts.append(f"{name}={_REDACTED if _is_secret(name) else _sanitize_value(value)}")
     logger.info(" ".join(parts))

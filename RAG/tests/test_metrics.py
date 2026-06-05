@@ -22,10 +22,14 @@ def test_mrr():
     assert mrr(["a", "b"], ["z"]) == 0.0
 
 
-def test_numbers_present():
+def test_numbers_present_is_digit_boundary_matched():
     assert numbers_present("maternity leave of 60 days", [60]) is True
-    assert numbers_present("up to Three (03) days", [3]) is True  # "3" in "03"
+    assert numbers_present("paid for 3 working days", [3]) is True
     assert numbers_present("only 22 leaves", [22, 99]) is False
+    # Incidental/embedded digits must NOT satisfy the metric:
+    assert numbers_present("settlement in 300 days", [30]) is False
+    assert numbers_present("see section 13", [3]) is False
+    assert numbers_present("Three (03) days", [3]) is False
 
 
 def test_substrings_present_alternatives():

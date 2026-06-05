@@ -56,7 +56,7 @@ def ingest() -> None:
 @click.option("--json", "as_json", is_flag=True, help="Emit machine-readable JSON.")
 def ask(question: str, k: int | None, show_sources: bool, as_json: bool) -> None:
     try:
-        settings = load_settings(**({"top_k": k} if k else {}))
+        settings = load_settings(**({"top_k": k} if k is not None else {}))
         answerer = build_answerer(settings)
         answer = answerer.ask(question)
     except RagError as exc:

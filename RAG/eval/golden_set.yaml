@@ -13,9 +13,9 @@
 cases:
   # ── Policy 1: Code of Conduct ────────────────────────────────────────
   - id: conduct_report_violation
-    question: "How should an employee report a violation of the code of conduct?"
+    question: "Who should an employee report a code of conduct violation to?"
     expected_sections: ["1.2.a"]
-    substrings: ["report"]
+    substrings: ["lead", "manager", "hr"]
     should_refuse: false
 
   # ── Policy 2: Workforce Harassment ───────────────────────────────────
@@ -135,6 +135,6 @@ cases:
     question: "How much is the monthly gym membership stipend?"
     should_refuse: true
 
-  - id: refuse_remote
-    question: "What is the company's remote work from home policy?"
+  - id: refuse_stock_options
+    question: "What is the vesting schedule for employee stock options?"
     should_refuse: true

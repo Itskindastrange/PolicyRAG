@@ -31,7 +31,8 @@ from rag.generate.prompt import REFUSAL  # noqa: E402
 from rag.pipeline import ingest  # noqa: E402
 
 _THRESHOLDS = {
-    "recall@k": 0.80,
+    "hit_rate@k": 0.80,       # a relevant section appears in top-k
+    "answer_rate": 0.90,      # answerable cases that were actually answered (anti "refuse-everything")
     "numeric_faithfulness": 0.90,
     "refusal_recall": 0.90,
     "coverage": 7,
@@ -65,7 +66,7 @@ def run(use_judge: bool = False) -> int:
     cases = _load_cases()
 
     rows = []
-    answerable, refusals, numeric_cases = [], [], []
+    answerable, refusals, numeric_cases, substring_cases = [], [], [], []
     for case in cases:
         ans = answerer.ask(case["question"])
         retrieved = [h.metadata.get("section_id", "?") for h in ans.retrieved]
@@ -92,11 +93,12 @@ def run(use_judge: bool = False) -> int:
                 ok = (not ans.refused) and M.numbers_present(ans.text, case["numbers"])
                 rec["numeric_ok"] = ok
                 numeric_cases.append(rec)
-            if case.get("substrings") and not ans.refused:
-                rec["substring_ok"] = M.substrings_present(ans.text, case["substrings"])
+            if case.get("substrings"):
+                rec["substring_ok"] = (not ans.refused) and M.substrings_present(ans.text, case["substrings"])
+                substring_cases.append(rec)
             if use_judge and not ans.refused:
                 sources = "\n".join(f"[{r}] {t}" for r, t in zip(retrieved, [h.text for h in ans.retrieved]))
-                rec["judge_ok"] = _judge(answerer._llm, case["question"], ans.text, sources)
+                rec["judge_ok"] = _judge(answerer.llm, case["question"], ans.text, sources)
             answerable.append(rec)
         rows.append(rec)
 
@@ -104,12 +106,17 @@ def run(use_judge: bool = False) -> int:
         vals = list(vals)
         return sum(vals) / len(vals) if vals else 0.0
 
+    answer_rate = mean(1.0 if r["answered"] else 0.0 for r in answerable)
     agg = {
-        "recall@k": mean(r["hit_at_k"] for r in answerable),
+        "hit_rate@k": mean(r["hit_at_k"] for r in answerable),
         "mrr": mean(r["mrr"] for r in answerable),
         "citation_recall": mean(1.0 if r["citation_hit"] else 0.0 for r in answerable),
-        "answer_rate": mean(1.0 if r["answered"] else 0.0 for r in answerable),
-        "numeric_faithfulness": mean(1.0 if r["numeric_ok"] else 0.0 for r in numeric_cases),
+        "answer_rate": answer_rate,
+        "false_refusal_rate": 1.0 - answer_rate,  # answerable cases wrongly refused
+        # vacuously OK (1.0) if there are no numeric cases, rather than failing on mean-of-empty
+        "numeric_faithfulness": mean(1.0 if r["numeric_ok"] else 0.0 for r in numeric_cases) if numeric_cases else 1.0,
+        # informational (no threshold; wrongly-refused cases are already caught by answer_rate)
+        "substring_faithfulness": mean(1.0 if r["substring_ok"] else 0.0 for r in substring_cases) if substring_cases else 1.0,
         "refusal_recall": mean(1.0 if r["pass"] else 0.0 for r in refusals),
         "coverage": M.coverage([r["expected"] for r in answerable]),
     }

@@ -142,10 +142,14 @@ refusals), prints a per-case table and aggregate metrics, writes
 
 | Metric | Threshold |
 |---|---|
-| `recall@k` (a relevant section in top-k) | ≥ 0.80 |
-| `numeric_faithfulness` (exact numbers present) | ≥ 0.90 |
+| `hit_rate@k` (a relevant section in top-k) | ≥ 0.80 |
+| `answer_rate` (answerable cases actually answered) | ≥ 0.90 |
+| `numeric_faithfulness` (exact numbers present, digit-boundary matched) | ≥ 0.90 |
 | `refusal_recall` (refuses uncovered questions) | ≥ 0.90 |
 | `coverage` (distinct policies tested) | == 7 |
+
+Also reported (informational): `mrr`, `citation_recall`, `substring_faithfulness`,
+`false_refusal_rate`. The optional `--judge` adds an LLM faithfulness grade.
 
 ## Tests
 

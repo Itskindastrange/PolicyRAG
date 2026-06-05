@@ -66,6 +66,10 @@ class Answerer:
         self._retriever = retriever
         self._llm = llm
 
+    @property
+    def llm(self):
+        return self._llm
+
     def ask(self, query: str) -> Answer:
         q = (query or "").strip()
         if not q:
