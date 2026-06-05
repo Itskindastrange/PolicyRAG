@@ -13,6 +13,16 @@ from pathlib import Path
 from .errors import UnsafePathError
 
 
+def project_root() -> Path:
+    """Absolute path to the project root (the ``RAG/`` directory).
+
+    Anchors relative paths from configuration (``source_pdf``, ``chroma_dir``)
+    so they resolve consistently regardless of the process working directory.
+    Layout: ``<root>/src/rag/paths.py`` → ``parents[2]`` is the root.
+    """
+    return Path(__file__).resolve().parents[2]
+
+
 def safe_resolve(base: Path | str, candidate: Path | str) -> Path:
     """Resolve ``candidate`` (absolute, or relative to ``base``) within ``base``.
 
