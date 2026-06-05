@@ -17,10 +17,11 @@ from ..errors import BackendError
 
 
 def call_with_retry(fn, *, retries: int = 4, base_delay: float = 8.0):
-    """Call ``fn`` with exponential backoff on rate-limit (429) errors.
+    """Call ``fn`` with exponential backoff on transient rate-limit (429) errors.
 
-    Cloud free tiers throttle aggressively; transient 429s are retried with
-    increasing delay. Non-rate-limit errors propagate immediately.
+    Daily/project quota exhaustion ("limit: 0" or a hard per-day cap) fails
+    immediately — retrying cannot recover it. Per-minute throttling is retried
+    with exponential backoff.
     """
     for attempt in range(retries + 1):
         try:
@@ -28,6 +29,10 @@ def call_with_retry(fn, *, retries: int = 4, base_delay: float = 8.0):
         except Exception as exc:  # noqa: BLE001 - inspect message to classify
             text = str(exc)
             is_rate_limit = "429" in text or "RESOURCE_EXHAUSTED" in text
+            # Daily/project quota: "limit: 0" or "PerDay" in the quota id.
+            is_daily = "limit: 0" in text or "PerDay" in text or "per_day" in text.lower()
+            if is_rate_limit and is_daily:
+                raise  # no point retrying; propagate immediately
             if attempt < retries and is_rate_limit:
                 time.sleep(base_delay * (2 ** attempt))
                 continue
