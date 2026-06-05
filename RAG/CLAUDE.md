@@ -1,4 +1,4 @@
-# CLAUDE.md — Analytiverse Policy RAG
+# CLAUDE.md — Policy RAG
 
 Guidance for AI agents (and humans) working in this project.
 

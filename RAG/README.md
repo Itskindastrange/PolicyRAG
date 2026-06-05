@@ -77,7 +77,7 @@ python3 -m venv .venv && source .venv/bin/activate
 ARCHFLAGS="-arch x86_64" pip install -r requirements.txt   # (Intel mac)
 # pip install -r requirements.txt                          # (other platforms)
 
-pip install -e .          # optional: installs the `rag` command
+pip install -e .          # required: makes `rag` importable (src-layout)
 
 cp .env.example .env      # then set GOOGLE_API_KEY in .env
 ```
@@ -89,9 +89,9 @@ All settings come from environment / `.env` (see `.env.example`):
 | Variable | Default | Meaning |
 |---|---|---|
 | `EMBEDDING_BACKEND` | `gemini` | `gemini` \| `openai` \| `local` |
-| `EMBEDDING_MODEL` | `text-embedding-004` | embedding model id |
+| `EMBEDDING_MODEL` | `gemini-embedding-001` | embedding model id |
 | `LLM_BACKEND` | `gemini` | `gemini` \| `openai` \| `anthropic` \| `ollama` |
-| `LLM_MODEL` | `gemini-2.0-flash` | generation model id |
+| `LLM_MODEL` | `gemini-2.5-flash-lite` | generation model id |
 | `TOP_K` | `6` | sources retrieved per query |
 | `MIN_RELEVANCE` | `0.30` | gate threshold (cosine similarity) |
 | `RERANK` | `false` | enable cross-encoder reranker (needs torch) |
@@ -109,7 +109,7 @@ before any network call.
 
 ```bash
 rag ingest                       # or: python -m rag.cli ingest
-# → Ingested 72 chunks into 'policy_text_embedding_004' from docs/...pdf.
+# → Ingested 72 chunks into 'policy_gemini_embedding_001' from docs/...pdf.
 ```
 
 ### Ask (CLI)
