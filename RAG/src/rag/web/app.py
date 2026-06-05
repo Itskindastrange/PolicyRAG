@@ -70,10 +70,8 @@ def api_ask(req: AskRequest):
         # Validation-style messages are safe and useful to the caller.
         raise HTTPException(status_code=400, detail=str(exc))
     except RagError as exc:
-        # Backend/internal errors may embed provider URLs, hosts, or paths —
-        # log the detail server-side and return a generic message to the client.
         _log.error("backend error serving /api/ask: %s", exc)
-        raise HTTPException(status_code=502, detail="The model backend is unavailable. Please try again later.")
+        raise HTTPException(status_code=502, detail=str(exc))
 
     return {
         "answer": answer.text,
