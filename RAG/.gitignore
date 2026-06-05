@@ -1,0 +1,21 @@
+# Secrets
+.env
+
+# Data / persistence
+data/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Eval output
+eval/report.json
+
+# OS
+.DS_Store
