@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Analytiverse Policy Assistant</title>
+  <style>
+    :root { --bg:#0f1115; --panel:#181b22; --accent:#4f8cff; --muted:#8b93a7; --text:#e7eaf0; --warn:#ffb454; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+           background:var(--bg); color:var(--text); }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 32px 20px 80px; }
+    h1 { font-size: 1.4rem; margin: 0 0 4px; }
+    p.sub { color: var(--muted); margin: 0 0 24px; font-size: .9rem; }
+    form { display:flex; gap:8px; position: sticky; top: 0; background:var(--bg); padding: 12px 0; }
+    input[type=text] { flex:1; padding:12px 14px; border-radius:10px; border:1px solid #2a2f3a;
+                       background:var(--panel); color:var(--text); font-size:1rem; }
+    button { padding:12px 18px; border:0; border-radius:10px; background:var(--accent); color:#fff;
+             font-weight:600; cursor:pointer; }
+    button:disabled { opacity:.5; cursor:default; }
+    .msg { background:var(--panel); border:1px solid #242936; border-radius:12px; padding:16px 18px; margin:14px 0; }
+    .msg.q { background:transparent; border-color:#2a2f3a; color:var(--muted); }
+    .msg.refused { border-color: var(--warn); }
+    .answer { white-space: pre-wrap; line-height:1.5; }
+    details { margin-top:12px; }
+    summary { cursor:pointer; color:var(--accent); font-size:.9rem; }
+    .cite { font-size:.85rem; color:var(--muted); padding:4px 0; }
+    .cite b { color:var(--text); }
+    .err { color:#ff6b6b; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Analytiverse Policy Assistant</h1>
+    <p class="sub">Answers are grounded in the 2026 HR policy document and cite their sources. The assistant refuses when the document doesn't cover a question.</p>
+    <form id="f">
+      <input id="q" type="text" placeholder="e.g. How many paid leaves per year?" autocomplete="off" autofocus />
+      <button id="send" type="submit">Ask</button>
+    </form>
+    <div id="log"></div>
+  </div>
+
+  <script>
+    const form = document.getElementById('f');
+    const input = document.getElementById('q');
+    const send = document.getElementById('send');
+    const log = document.getElementById('log');
+
+    function el(cls, html) { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; return d; }
+    function esc(s) { return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const question = input.value.trim();
+      if (!question) return;
+      log.prepend(el('msg q', '<b>You:</b> ' + esc(question)));
+      input.value = '';
+      send.disabled = true;
+      const pending = el('msg', '<span class="cite">Thinking…</span>');
+      log.prepend(pending);
+      try {
+        const r = await fetch('/api/ask', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ question })
+        });
+        const data = await r.json();
+        pending.remove();
+        if (!r.ok) { log.prepend(el('msg err', 'Error: ' + esc(data.detail || r.statusText))); return; }
+        let citesHtml = '';
+        if (data.citations && data.citations.length) {
+          const items = data.citations.map(c =>
+            `<div class="cite"><b>[${esc(c.section_id)}]</b> ${esc(c.section_title || '')} (p.${esc(String(c.page))})</div>`
+          ).join('');
+          citesHtml = `<details open><summary>${data.citations.length} source(s)</summary>${items}</details>`;
+        }
+        const cls = 'msg' + (data.refused ? ' refused' : '');
+        log.prepend(el(cls, `<div class="answer">${esc(data.answer)}</div>${citesHtml}`));
+      } catch (err) {
+        pending.remove();
+        log.prepend(el('msg err', 'Network error: ' + esc(String(err))));
+      } finally {
+        send.disabled = false;
+        input.focus();
+      }
+    });
+  </script>
+</body>
+</html>
