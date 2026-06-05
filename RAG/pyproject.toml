@@ -9,6 +9,9 @@ description = "Grounded, citation-backed RAG over a single HR policy PDF."
 requires-python = ">=3.11"
 readme = "README.md"
 
+[project.scripts]
+rag = "rag.cli:cli"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
