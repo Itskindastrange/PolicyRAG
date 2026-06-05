@@ -30,6 +30,7 @@ class LLMBackend(str, enum.Enum):
     OPENAI = "openai"
     ANTHROPIC = "anthropic"
     OLLAMA = "ollama"
+    GROQ = "groq"
 
 
 # Which env credential each backend requires (None => keyless).
@@ -43,6 +44,7 @@ _LLM_KEY_FIELD = {
     LLMBackend.OPENAI: "openai_api_key",
     LLMBackend.ANTHROPIC: "anthropic_api_key",
     LLMBackend.OLLAMA: None,
+    LLMBackend.GROQ: "groq_api_key",
 }
 
 
@@ -79,6 +81,7 @@ class Settings(BaseSettings):
     google_api_key: str = ""
     openai_api_key: str = ""
     anthropic_api_key: str = ""
+    groq_api_key: str = ""
     ollama_host: str = "http://localhost:11434"
 
     def validate_runtime(self) -> "Settings":

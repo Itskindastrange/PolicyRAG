@@ -16,5 +16,6 @@ pytest>=8.0,<10.0
 # Optional backends (install as needed):
 # openai>=1.0            # EMBEDDING_BACKEND=openai / LLM_BACKEND=openai
 # anthropic>=0.40        # LLM_BACKEND=anthropic
+# groq>=0.9              # LLM_BACKEND=groq  (generous free tier, fast inference)
 # sentence-transformers  # EMBEDDING_BACKEND=local (needs torch; unavailable on Intel-mac/py3.13)
 #   + reranker (RERANK=true) cross-encoder also needs torch

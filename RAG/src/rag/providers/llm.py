@@ -155,3 +155,37 @@ class OllamaLLM(LLMProvider):
     @property
     def model_id(self) -> str:
         return self._model
+
+
+class GroqLLM(LLMProvider):
+    def __init__(self, settings: Settings):
+        self._model = settings.llm_model
+        self._api_key = settings.groq_api_key
+        self._client = None
+
+    def _get_client(self):
+        if self._client is None:
+            if not self._api_key:
+                raise BackendError("Groq LLM needs GROQ_API_KEY. Set it in .env or the environment.")
+            try:
+                from groq import Groq
+            except ImportError as exc:
+                raise BackendError("Install groq to use the Groq backend (`pip install groq`).") from exc
+            self._client = Groq(api_key=self._api_key)
+        return self._client
+
+    def generate(self, system: str, user: str) -> str:
+        client = self._get_client()
+        try:
+            resp = client.chat.completions.create(
+                model=self._model,
+                messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+                temperature=_TEMPERATURE,
+            )
+        except Exception as exc:
+            raise BackendError(f"Groq generation failed: {exc}") from exc
+        return (resp.choices[0].message.content or "").strip()
+
+    @property
+    def model_id(self) -> str:
+        return self._model

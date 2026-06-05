@@ -84,7 +84,7 @@ def build_embedding_provider(settings: Settings) -> EmbeddingProvider:
 
 
 def build_llm_provider(settings: Settings) -> LLMProvider:
-    from .llm import AnthropicLLM, GeminiLLM, OllamaLLM, OpenAILLM
+    from .llm import AnthropicLLM, GeminiLLM, GroqLLM, OllamaLLM, OpenAILLM
 
     backend = settings.llm_backend
     if backend == LLMBackend.GEMINI:
@@ -95,4 +95,6 @@ def build_llm_provider(settings: Settings) -> LLMProvider:
         return AnthropicLLM(settings)
     if backend == LLMBackend.OLLAMA:
         return OllamaLLM(settings)
+    if backend == LLMBackend.GROQ:
+        return GroqLLM(settings)
     raise BackendError(f"Unknown LLM backend: {backend!r}")

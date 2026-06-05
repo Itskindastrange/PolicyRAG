@@ -5,7 +5,7 @@ import pytest
 from rag.config import load_settings
 from rag.errors import BackendError
 from rag.providers.base import build_llm_provider
-from rag.providers.llm import AnthropicLLM, GeminiLLM, OllamaLLM, OpenAILLM
+from rag.providers.llm import AnthropicLLM, GeminiLLM, GroqLLM, OllamaLLM, OpenAILLM
 
 
 def _s(**kw):
@@ -17,6 +17,7 @@ def test_factory_routes_to_correct_class():
     assert isinstance(build_llm_provider(_s(llm_backend="openai")), OpenAILLM)
     assert isinstance(build_llm_provider(_s(llm_backend="anthropic")), AnthropicLLM)
     assert isinstance(build_llm_provider(_s(llm_backend="ollama")), OllamaLLM)
+    assert isinstance(build_llm_provider(_s(llm_backend="groq")), GroqLLM)
 
 
 def test_factory_unknown_backend_raises():
@@ -27,6 +28,12 @@ def test_factory_unknown_backend_raises():
 
 def test_missing_key_raises_on_generate_not_construction():
     prov = GeminiLLM(_s(llm_backend="gemini", google_api_key=""))
+    with pytest.raises(BackendError):
+        prov.generate("system", "user")
+
+
+def test_groq_missing_key_raises_on_generate():
+    prov = GroqLLM(_s(llm_backend="groq", groq_api_key=""))
     with pytest.raises(BackendError):
         prov.generate("system", "user")
 
