@@ -16,7 +16,7 @@ rag = "rag.cli:cli"
 where = ["src"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "eval"]
 testpaths = ["tests"]
 markers = [
     "integration: tests that load real models, the real PDF, or hit a vector store (may be slow)",

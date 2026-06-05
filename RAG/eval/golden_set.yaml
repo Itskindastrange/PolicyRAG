@@ -1,0 +1,140 @@
+# Golden evaluation set for the Analytiverse Policy RAG.
+# Section ids and numbers verified against the source PDF.
+#
+# Fields per case:
+#   id                : unique slug
+#   question          : user query
+#   expected_sections : section ids that should be retrieved/cited (alternatives)
+#   numbers           : numeric facts that must appear in a correct answer
+#   substrings        : any-of phrases that must appear (alternatives)
+#   should_refuse     : true if the document does not cover this question
+#   note              : optional commentary
+
+cases:
+  # ── Policy 1: Code of Conduct ────────────────────────────────────────
+  - id: conduct_report_violation
+    question: "How should an employee report a violation of the code of conduct?"
+    expected_sections: ["1.2.a"]
+    substrings: ["report"]
+    should_refuse: false
+
+  # ── Policy 2: Workforce Harassment ───────────────────────────────────
+  - id: harassment_sexual_complaint
+    question: "How can a complaint of sexual harassment be filed?"
+    expected_sections: ["2.3", "2.2"]
+    substrings: ["complaint"]
+    should_refuse: false
+
+  - id: harassment_bullying
+    question: "What is considered bullying at the workplace?"
+    expected_sections: ["2.1.f"]
+    substrings: ["intimidating", "insulting", "offensive"]
+    should_refuse: false
+
+  # ── Policy 3: IT and Equipment Usage ─────────────────────────────────
+  - id: it_gaming
+    question: "Is gaming allowed on company devices?"
+    expected_sections: ["3.1.c"]
+    substrings: ["break"]
+    should_refuse: false
+
+  - id: it_personal_email
+    question: "Can I use my company email account for personal business?"
+    expected_sections: ["3.2.b"]
+    substrings: ["professional", "not"]
+    should_refuse: false
+
+  # ── Policy 4: Leave ──────────────────────────────────────────────────
+  - id: leave_total
+    question: "How many paid leaves do employees get per year?"
+    expected_sections: ["4.1.b", "4.2.a"]
+    numbers: [22]
+    should_refuse: false
+
+  - id: leave_maternity
+    question: "How long is maternity leave?"
+    expected_sections: ["4.2.b"]
+    numbers: [60]
+    should_refuse: false
+
+  - id: leave_paternity
+    question: "How many paternity leave days are granted?"
+    expected_sections: ["4.2.c"]
+    numbers: [3]
+    should_refuse: false
+
+  - id: leave_compassionate
+    question: "How many days of compassionate leave can an employee take?"
+    expected_sections: ["4.2.d"]
+    numbers: [2]
+    should_refuse: false
+
+  - id: leave_holiday_pay
+    question: "What is the pay rate for working on an official holiday?"
+    expected_sections: ["4.6"]
+    substrings: ["2x", "twice"]
+    should_refuse: false
+
+  # ── Policy 5: Attendance ─────────────────────────────────────────────
+  - id: attendance_grace
+    question: "What is the grace period for late arrival?"
+    expected_sections: ["5.2.b"]
+    numbers: [30]
+    should_refuse: false
+
+  - id: attendance_late_allowance
+    question: "How many late arrivals are allowed per month before consequences?"
+    expected_sections: ["5.2.c"]
+    numbers: [3]
+    should_refuse: false
+
+  - id: attendance_break
+    question: "How long is the daily break employees are entitled to?"
+    expected_sections: ["5.4.a"]
+    substrings: ["one-hour", "one hour", "1 hour"]
+    should_refuse: false
+
+  # ── Policy 6: Salary Increment ───────────────────────────────────────
+  - id: increment_frequency
+    question: "How often are salary increments considered?"
+    expected_sections: ["6.1.a"]
+    substrings: ["annual", "year"]
+    should_refuse: false
+
+  - id: increment_performance
+    question: "Are salary increments linked to performance?"
+    expected_sections: ["6.1.b"]
+    substrings: ["performance"]
+    should_refuse: false
+
+  # ── Policy 7: Notice Period ──────────────────────────────────────────
+  - id: notice_permanent
+    question: "What is the notice period for permanent employees?"
+    expected_sections: ["7.1.b"]
+    numbers: [45]
+    should_refuse: false
+
+  - id: notice_probation
+    question: "What notice period applies during the probation period?"
+    expected_sections: ["7.1.a"]
+    numbers: [15]
+    should_refuse: false
+
+  - id: settlement_timeline
+    question: "How long does the final settlement take after the last working day?"
+    expected_sections: ["7.2"]
+    numbers: [30]
+    should_refuse: false
+
+  # ── Refusals: not covered by the document ────────────────────────────
+  - id: refuse_travel
+    question: "What is the travel reimbursement rate per kilometer?"
+    should_refuse: true
+
+  - id: refuse_gym
+    question: "How much is the monthly gym membership stipend?"
+    should_refuse: true
+
+  - id: refuse_remote
+    question: "What is the company's remote work from home policy?"
+    should_refuse: true
