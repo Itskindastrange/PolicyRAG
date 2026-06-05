@@ -62,6 +62,10 @@ class Settings(BaseSettings):
     llm_backend: LLMBackend = LLMBackend.GEMINI
     llm_model: str = "gemini-2.0-flash"
 
+    # Chunking (word-count proxy for tokens)
+    max_chunk_tokens: int = Field(default=350, ge=50, le=2000)
+    chunk_overlap: int = Field(default=50, ge=0, le=500)
+
     # Retrieval
     top_k: int = Field(default=6, ge=1, le=50)
     min_relevance: float = Field(default=0.30, ge=0.0, le=1.0)
