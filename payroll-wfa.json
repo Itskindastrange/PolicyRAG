@@ -1,0 +1,474 @@
+{
+  "name": "Payroll WF-A (Intake + AI Validation)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "payroll-intake",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [-400, 0],
+      "id": "a1000000-0000-4000-8000-000000000001",
+      "name": "Webhook",
+      "webhookId": "b2000000-0000-4000-8000-000000000001"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "secret-check-cond-001",
+              "leftValue": "={{ $json.headers['x-webhook-secret'] }}",
+              "rightValue": "={{ $env.WEBHOOK_SECRET }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": false,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [-180, 0],
+      "id": "a1000000-0000-4000-8000-000000000002",
+      "name": "Validate Webhook Secret"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"error\": \"unauthorized\"\n}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [-180, 192],
+      "id": "a1000000-0000-4000-8000-000000000003",
+      "name": "Respond Unauthorized"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "__PAYROLL_DOC_ID__",
+          "mode": "list",
+          "cachedResultName": "Payroll Doc",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/__PAYROLL_DOC_ID__/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "AttendanceRaw",
+          "mode": "list",
+          "cachedResultName": "AttendanceRaw",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/__PAYROLL_DOC_ID__/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "received_at": "={{ $now.toISO() }}",
+            "supervisor_phone": "={{ $json.body.from }}",
+            "payload": "={{ JSON.stringify($json.body) }}",
+            "status": "received"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "received_at", "displayName": "received_at", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "supervisor_phone", "displayName": "supervisor_phone", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "payload", "displayName": "payload", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "status", "displayName": "status", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [40, 0],
+      "id": "a1000000-0000-4000-8000-000000000004",
+      "name": "Append AttendanceRaw",
+      "credentials": {
+        "googleApi": {
+          "id": "sU4xDJDYwc0k4N2l",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "getAll",
+        "documentId": {
+          "__rl": true,
+          "value": "__PAYROLL_DOC_ID__",
+          "mode": "list",
+          "cachedResultName": "Payroll Doc",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/__PAYROLL_DOC_ID__/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "EmployeeMaster",
+          "mode": "list",
+          "cachedResultName": "EmployeeMaster",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/__PAYROLL_DOC_ID__/edit#gid=0"
+        },
+        "options": {
+          "returnAll": true
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [260, 0],
+      "id": "a1000000-0000-4000-8000-000000000005",
+      "name": "Read EmployeeMaster",
+      "credentials": {
+        "googleApi": {
+          "id": "sU4xDJDYwc0k4N2l",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"llama-3.3-70b-versatile\",\n  \"temperature\": 0,\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are a payroll timesheet parser. Input: a message from a site supervisor containing attendance data (free text or structured), plus a JSON roster of valid employees.\\n\\nOutput STRICT JSON only, no markdown fences, with this schema:\\n{\\n  \\\"valid_rows\\\": [{\\\"employee_id\\\": \\\"...\\\", \\\"date\\\": \\\"YYYY-MM-DD\\\", \\\"hours\\\": <number>, \\\"ot_hours\\\": <number>, \\\"ot_type\\\": \\\"regular\\\"|\\\"holiday\\\"|\\\"\\\", \\\"site\\\": \\\"...\\\"}],\\n  \\\"anomalies\\\": [{\\\"employee_id\\\": \\\"...\\\", \\\"reason\\\": \\\"...\\\", \\\"severity\\\": \\\"high\\\"|\\\"medium\\\"|\\\"low\\\", \\\"raw\\\": \\\"...\\\"}]\\n}\\n\\nFlag as anomalies (do NOT include in valid_rows):\\n- employee_id not present in the roster\\n- hours > 12 for a single day\\n- duplicate date for the same employee within this message\\n- rows with missing/unparseable date or hours\\nSeverity: unknown employee = high; hours > 12 = high; duplicate = medium; unparseable = medium.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"=Roster: {{ JSON.stringify($('Read EmployeeMaster').all().map(i => i.json.employee_id)) }}\\n\\nMessage from {{ $('Webhook').first().json.body.from }}: {{ $('Webhook').first().json.body.text }}\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [480, 0],
+      "id": "a1000000-0000-4000-8000-000000000006",
+      "name": "Groq Chat Model",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "QRUdbfrCBd8Qugku",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json.message?.content ?? $input.first().json.text ?? $input.first().json.content ?? '';\nlet parsed;\ntry {\n  parsed = JSON.parse(String(raw).replace(/^```json\\s*|\\s*```$/g, '').trim());\n} catch (e) {\n  parsed = { valid_rows: [], anomalies: [{ employee_id: 'PARSE_ERROR', reason: 'AI output unparseable: ' + e.message, severity: 'high', raw: String(raw).slice(0, 500) }] };\n}\nconst valid_rows = parsed.valid_rows ?? [];\nconst anomalies = parsed.anomalies ?? [];\nreturn [{ json: { valid_rows, anomalies, n_valid: valid_rows.length, n_anomalies: anomalies.length } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [700, 0],
+      "id": "a1000000-0000-4000-8000-000000000007",
+      "name": "Parse AI Output"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "valid-rows-cond-001",
+              "leftValue": "={{ $json.n_valid }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [940, -176],
+      "id": "a1000000-0000-4000-8000-000000000008",
+      "name": "Has Valid Rows"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "valid_rows",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [1160, -176],
+      "id": "a1000000-0000-4000-8000-000000000009",
+      "name": "Split Out valid_rows"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "__PAYROLL_DOC_ID__",
+          "mode": "list",
+          "cachedResultName": "Payroll Doc",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/__PAYROLL_DOC_ID__/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Attendance",
+          "mode": "list",
+          "cachedResultName": "Attendance",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/__PAYROLL_DOC_ID__/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "employee_id": "={{ $json.employee_id }}",
+            "date": "={{ $json.date }}",
+            "hours": "={{ $json.hours }}",
+            "ot_hours": "={{ $json.ot_hours }}",
+            "ot_type": "={{ $json.ot_type }}",
+            "site": "={{ $json.site }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "employee_id", "displayName": "employee_id", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "date", "displayName": "date", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "hours", "displayName": "hours", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "ot_hours", "displayName": "ot_hours", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "ot_type", "displayName": "ot_type", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "site", "displayName": "site", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [1380, -176],
+      "id": "a1000000-0000-4000-8000-000000000010",
+      "name": "Append Attendance",
+      "credentials": {
+        "googleApi": {
+          "id": "sU4xDJDYwc0k4N2l",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "anomalies-cond-001",
+              "leftValue": "={{ $json.n_anomalies }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [940, 176],
+      "id": "a1000000-0000-4000-8000-000000000011",
+      "name": "Has Anomalies"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "anomalies",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [1160, 176],
+      "id": "a1000000-0000-4000-8000-000000000012",
+      "name": "Split Out anomalies"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "__PAYROLL_DOC_ID__",
+          "mode": "list",
+          "cachedResultName": "Payroll Doc",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/__PAYROLL_DOC_ID__/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Exceptions",
+          "mode": "list",
+          "cachedResultName": "Exceptions",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/__PAYROLL_DOC_ID__/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "flagged_at": "={{ $now.toISO() }}",
+            "employee_id": "={{ $json.employee_id }}",
+            "reason": "={{ $json.reason }}",
+            "severity": "={{ $json.severity }}",
+            "raw": "={{ $json.raw }}",
+            "resolved": "no"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "flagged_at", "displayName": "flagged_at", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "employee_id", "displayName": "employee_id", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "reason", "displayName": "reason", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "severity", "displayName": "severity", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "raw", "displayName": "raw", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "resolved", "displayName": "resolved", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [1380, 176],
+      "id": "a1000000-0000-4000-8000-000000000013",
+      "name": "Append Exceptions",
+      "credentials": {
+        "googleApi": {
+          "id": "sU4xDJDYwc0k4N2l",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "payroll@yourcompany.com",
+        "toEmail": "manager@yourcompany.com",
+        "subject": "=Payroll intake: {{ $('Parse AI Output').first().json.n_anomalies }} anomalies flagged",
+        "text": "={{ $('Parse AI Output').first().json.n_anomalies }} anomaly(ies) were flagged during payroll intake.\n\n{{ $('Parse AI Output').first().json.anomalies.map(a => `- [${a.severity}] ${a.employee_id}: ${a.reason}`).join('\\n') }}\n\nValid rows accepted: {{ $('Parse AI Output').first().json.n_valid }}\n\nPlease review the Exceptions tab.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1600, 176],
+      "id": "a1000000-0000-4000-8000-000000000014",
+      "name": "Send Alert Email",
+      "webhookId": "b2000000-0000-4000-8000-000000000002",
+      "credentials": {
+        "smtp": {
+          "id": "dyxFQDGxdETQtF68",
+          "name": "SMTP account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\"accepted\": {{ $('Parse AI Output').first().json.n_valid }}, \"anomalies\": {{ $('Parse AI Output').first().json.n_anomalies }}}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [940, 0],
+      "id": "a1000000-0000-4000-8000-000000000015",
+      "name": "Respond 200"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [[{ "node": "Validate Webhook Secret", "type": "main", "index": 0 }]]
+    },
+    "Validate Webhook Secret": {
+      "main": [
+        [{ "node": "Append AttendanceRaw", "type": "main", "index": 0 }],
+        [{ "node": "Respond Unauthorized", "type": "main", "index": 0 }]
+      ]
+    },
+    "Append AttendanceRaw": {
+      "main": [[{ "node": "Read EmployeeMaster", "type": "main", "index": 0 }]]
+    },
+    "Read EmployeeMaster": {
+      "main": [[{ "node": "Groq Chat Model", "type": "main", "index": 0 }]]
+    },
+    "Groq Chat Model": {
+      "main": [[{ "node": "Parse AI Output", "type": "main", "index": 0 }]]
+    },
+    "Parse AI Output": {
+      "main": [[
+        { "node": "Has Valid Rows", "type": "main", "index": 0 },
+        { "node": "Has Anomalies", "type": "main", "index": 0 },
+        { "node": "Respond 200", "type": "main", "index": 0 }
+      ]]
+    },
+    "Has Valid Rows": {
+      "main": [
+        [{ "node": "Split Out valid_rows", "type": "main", "index": 0 }],
+        []
+      ]
+    },
+    "Split Out valid_rows": {
+      "main": [[{ "node": "Append Attendance", "type": "main", "index": 0 }]]
+    },
+    "Has Anomalies": {
+      "main": [
+        [{ "node": "Split Out anomalies", "type": "main", "index": 0 }],
+        []
+      ]
+    },
+    "Split Out anomalies": {
+      "main": [[{ "node": "Append Exceptions", "type": "main", "index": 0 }]]
+    },
+    "Append Exceptions": {
+      "main": [[{ "node": "Send Alert Email", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "c3000000-0000-4000-8000-000000000001",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d54a570a732d675db796dc35b251dcb4004def776948a046453383a579946ecb"
+  },
+  "nodeGroups": [],
+  "id": "payrollWfA0000001",
+  "tags": []
+}
