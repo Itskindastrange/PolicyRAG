@@ -1,0 +1,366 @@
+{
+  "name": "Payroll WF-B (Batch Run + WPS SIF)",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [-560, 0],
+      "id": "b1000000-0000-4000-8000-000000000001",
+      "name": "Manual Trigger"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "run-param-month-001",
+              "name": "month",
+              "value": "2026-05",
+              "type": "string"
+            },
+            {
+              "id": "run-param-override-001",
+              "name": "override_exceptions",
+              "value": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [-340, 0],
+      "id": "b1000000-0000-4000-8000-000000000002",
+      "name": "Run Params"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "getAll",
+        "documentId": {
+          "__rl": true,
+          "value": "__PAYROLL_DOC_ID__",
+          "mode": "list",
+          "cachedResultName": "Payroll Doc",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/__PAYROLL_DOC_ID__/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Exceptions",
+          "mode": "list",
+          "cachedResultName": "Exceptions",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/__PAYROLL_DOC_ID__/edit#gid=0"
+        },
+        "options": {
+          "returnAll": true
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [-120, 0],
+      "id": "b1000000-0000-4000-8000-000000000003",
+      "name": "Read Exceptions",
+      "credentials": {
+        "googleApi": {
+          "id": "sU4xDJDYwc0k4N2l",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const month = $('Run Params').first().json.month;\nconst override = $('Run Params').first().json.override_exceptions === true || $('Run Params').first().json.override_exceptions === 'true';\nconst unresolved = $input.all().filter(i =>\n  i.json.resolved !== 'yes' && String(i.json.flagged_at ?? '').startsWith(month)\n);\nif (unresolved.length > 0 && !override) {\n  throw new Error(`Blocked: ${unresolved.length} unresolved exceptions for ${month}. Resolve them in the Exceptions tab or set override_exceptions=true.`);\n}\nreturn [{ json: { guard: 'passed', unresolved: unresolved.length } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [100, 0],
+      "id": "b1000000-0000-4000-8000-000000000004",
+      "name": "Exceptions Guard"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "getAll",
+        "documentId": {
+          "__rl": true,
+          "value": "__PAYROLL_DOC_ID__",
+          "mode": "list",
+          "cachedResultName": "Payroll Doc",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/__PAYROLL_DOC_ID__/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Attendance",
+          "mode": "list",
+          "cachedResultName": "Attendance",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/__PAYROLL_DOC_ID__/edit#gid=0"
+        },
+        "options": {
+          "returnAll": true
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [320, 0],
+      "id": "b1000000-0000-4000-8000-000000000005",
+      "name": "Read Attendance",
+      "credentials": {
+        "googleApi": {
+          "id": "sU4xDJDYwc0k4N2l",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "getAll",
+        "documentId": {
+          "__rl": true,
+          "value": "__PAYROLL_DOC_ID__",
+          "mode": "list",
+          "cachedResultName": "Payroll Doc",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/__PAYROLL_DOC_ID__/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "EmployeeMaster",
+          "mode": "list",
+          "cachedResultName": "EmployeeMaster",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/__PAYROLL_DOC_ID__/edit#gid=0"
+        },
+        "options": {
+          "returnAll": true
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [540, 0],
+      "id": "b1000000-0000-4000-8000-000000000006",
+      "name": "Read EmployeeMaster",
+      "credentials": {
+        "googleApi": {
+          "id": "sU4xDJDYwc0k4N2l",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const month = $('Run Params').first().json.month;\nconst att = $('Read Attendance').all().map(i => i.json).filter(r => String(r.date).startsWith(month));\nconst emps = $('Read EmployeeMaster').all().map(i => i.json);\nconst DAYS_IN_MONTH = 30;\nconst WORKING_DAYS = 26;\nconst out = [];\nfor (const e of emps) {\n  const rows = att.filter(r => r.employee_id === e.employee_id);\n  if (rows.length === 0) continue;\n  const basic = Number(e.basic_salary);\n  const allowances = Number(e.housing_allowance) + Number(e.transport_allowance);\n  const hourlyRate = basic / DAYS_IN_MONTH / 8;\n  const dailyRate = basic / DAYS_IN_MONTH;\n  let otPay = 0;\n  for (const r of rows) {\n    const ot = Number(r.ot_hours) || 0;\n    if (ot > 0) otPay += hourlyRate * ot * (r.ot_type === 'holiday' ? 1.5 : 1.25);\n  }\n  const daysWorked = rows.length;\n  const daysAbsent = Math.max(0, WORKING_DAYS - daysWorked);\n  const deductions = dailyRate * daysAbsent;\n  const gross = basic + allowances;\n  const net = gross + otPay - deductions;\n  out.push({ json: {\n    month, employee_id: e.employee_id, name: e.name, client_account: e.client_account,\n    basic: basic.toFixed(2), allowances: allowances.toFixed(2),\n    ot_pay: otPay.toFixed(2), deductions: deductions.toFixed(2),\n    gross: gross.toFixed(2), net: net.toFixed(2),\n    days_worked: daysWorked, days_absent: daysAbsent,\n    housing: Number(e.housing_allowance).toFixed(2), transport: Number(e.transport_allowance).toFixed(2),\n    labour_card_no: e.labour_card_no, iban: e.iban, agent_id: e.agent_id,\n  }});\n}\nreturn out;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [760, 0],
+      "id": "b1000000-0000-4000-8000-000000000007",
+      "name": "Calculate Payroll"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "__PAYROLL_DOC_ID__",
+          "mode": "list",
+          "cachedResultName": "Payroll Doc",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/__PAYROLL_DOC_ID__/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Payroll",
+          "mode": "list",
+          "cachedResultName": "Payroll",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/__PAYROLL_DOC_ID__/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "month": "={{ $json.month }}",
+            "employee_id": "={{ $json.employee_id }}",
+            "name": "={{ $json.name }}",
+            "client_account": "={{ $json.client_account }}",
+            "basic": "={{ $json.basic }}",
+            "allowances": "={{ $json.allowances }}",
+            "ot_pay": "={{ $json.ot_pay }}",
+            "deductions": "={{ $json.deductions }}",
+            "gross": "={{ $json.gross }}",
+            "net": "={{ $json.net }}",
+            "days_worked": "={{ $json.days_worked }}",
+            "days_absent": "={{ $json.days_absent }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "month", "displayName": "month", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "employee_id", "displayName": "employee_id", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "name", "displayName": "name", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "client_account", "displayName": "client_account", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "basic", "displayName": "basic", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "allowances", "displayName": "allowances", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "ot_pay", "displayName": "ot_pay", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "deductions", "displayName": "deductions", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "gross", "displayName": "gross", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "net", "displayName": "net", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "days_worked", "displayName": "days_worked", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "days_absent", "displayName": "days_absent", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [980, -176],
+      "id": "b1000000-0000-4000-8000-000000000008",
+      "name": "Append Payroll",
+      "credentials": {
+        "googleApi": {
+          "id": "sU4xDJDYwc0k4N2l",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const EMPLOYER_ID = '1234567890123';\nconst EMPLOYER_BANK = '033000001';\nconst month = $('Run Params').first().json.month;\nconst [y, m] = month.split('-');\nconst payStart = `${y}-${m}-01`;\nconst payEnd = new Date(Number(y), Number(m), 0).toISOString().slice(0, 10);\nconst now = new Date();\nconst pad = n => String(n).padStart(2, '0');\nconst rows = $input.all().map(i => i.json);\nlet total = 0;\nconst edrs = rows.map(r => {\n  const fixed = Number(r.basic) + Number(r.allowances) - Number(r.deductions);\n  const variable = Number(r.ot_pay);\n  total += fixed + variable;\n  return ['EDR', r.labour_card_no, r.agent_id, r.iban, payStart, payEnd,\n          String(r.days_worked), fixed.toFixed(2), variable.toFixed(2), String(r.days_absent)].join(',');\n});\nconst scr = ['SCR', EMPLOYER_ID, EMPLOYER_BANK,\n  now.toISOString().slice(0, 10), pad(now.getHours()) + pad(now.getMinutes()),\n  `${m}${y}`, String(edrs.length), total.toFixed(2), 'AED', ''].join(',');\nconst content = [...edrs, scr].join('\\n');\nconst fname = `${EMPLOYER_ID}${String(y).slice(2)}${m}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.sif`;\nreturn [{\n  json: { filename: fname, edr_count: edrs.length, total: total.toFixed(2) },\n  binary: { data: { data: Buffer.from(content).toString('base64'), mimeType: 'text/plain', fileName: fname } },\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1200, -176],
+      "id": "b1000000-0000-4000-8000-000000000009",
+      "name": "Build SIF File"
+    },
+    {
+      "parameters": {
+        "fromEmail": "payroll@yourcompany.com",
+        "toEmail": "manager@yourcompany.com",
+        "subject": "=WPS SIF file — {{ $json.edr_count }} employees, AED {{ $json.total }}",
+        "text": "=Attached is the UAE WPS SIF file for the current payroll run.\n\nEmployees (EDR rows): {{ $json.edr_count }}\nTotal salaries: AED {{ $json.total }}\nFile: {{ $json.filename }}\n\nPlease upload this file to the bank's WPS portal.",
+        "options": {
+          "attachments": "data"
+        }
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1420, -176],
+      "id": "b1000000-0000-4000-8000-000000000010",
+      "name": "Send SIF Email",
+      "webhookId": "b2000000-0000-4000-8000-000000000010",
+      "credentials": {
+        "smtp": {
+          "id": "dyxFQDGxdETQtF68",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "__PAYROLL_DOC_ID__",
+          "mode": "list",
+          "cachedResultName": "Payroll Doc",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/__PAYROLL_DOC_ID__/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "OliveEntry",
+          "mode": "list",
+          "cachedResultName": "OliveEntry",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/__PAYROLL_DOC_ID__/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "month": "={{ $json.month }}",
+            "employee_code": "={{ $json.employee_id }}",
+            "employee_name": "={{ $json.name }}",
+            "basic": "={{ $json.basic }}",
+            "housing": "={{ $json.housing }}",
+            "transport": "={{ $json.transport }}",
+            "overtime_amount": "={{ $json.ot_pay }}",
+            "absence_deduction": "={{ $json.deductions }}",
+            "net_pay": "={{ $json.net }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "month", "displayName": "month", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "employee_code", "displayName": "employee_code", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "employee_name", "displayName": "employee_name", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "basic", "displayName": "basic", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "housing", "displayName": "housing", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "transport", "displayName": "transport", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "overtime_amount", "displayName": "overtime_amount", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "absence_deduction", "displayName": "absence_deduction", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "net_pay", "displayName": "net_pay", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [980, 176],
+      "id": "b1000000-0000-4000-8000-000000000011",
+      "name": "Append OliveEntry",
+      "credentials": {
+        "googleApi": {
+          "id": "sU4xDJDYwc0k4N2l",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [[{ "node": "Run Params", "type": "main", "index": 0 }]]
+    },
+    "Run Params": {
+      "main": [[{ "node": "Read Exceptions", "type": "main", "index": 0 }]]
+    },
+    "Read Exceptions": {
+      "main": [[{ "node": "Exceptions Guard", "type": "main", "index": 0 }]]
+    },
+    "Exceptions Guard": {
+      "main": [[{ "node": "Read Attendance", "type": "main", "index": 0 }]]
+    },
+    "Read Attendance": {
+      "main": [[{ "node": "Read EmployeeMaster", "type": "main", "index": 0 }]]
+    },
+    "Read EmployeeMaster": {
+      "main": [[{ "node": "Calculate Payroll", "type": "main", "index": 0 }]]
+    },
+    "Calculate Payroll": {
+      "main": [[
+        { "node": "Append Payroll", "type": "main", "index": 0 },
+        { "node": "Append OliveEntry", "type": "main", "index": 0 }
+      ]]
+    },
+    "Append Payroll": {
+      "main": [[{ "node": "Build SIF File", "type": "main", "index": 0 }]]
+    },
+    "Build SIF File": {
+      "main": [[{ "node": "Send SIF Email", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "c3000000-0000-4000-8000-000000000002",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d54a570a732d675db796dc35b251dcb4004def776948a046453383a579946ecb"
+  },
+  "nodeGroups": [],
+  "id": "payrollWfB0000001",
+  "tags": []
+}
