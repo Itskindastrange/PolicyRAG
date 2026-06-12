@@ -186,7 +186,8 @@
           "id": "sU4xDJDYwc0k4N2l",
           "name": "Google Sheets account"
         }
-      }
+      },
+      "executeOnce": true
     },
     {
       "parameters": {
