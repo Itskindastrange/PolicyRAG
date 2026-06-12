@@ -1,0 +1,236 @@
+{
+  "name": "Payroll WF-C (Payslip Distribution + Summary)",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [-560, 0],
+      "id": "c1000000-0000-4000-8000-000000000001",
+      "name": "Manual Trigger"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "run-param-month-001",
+              "name": "month",
+              "value": "2026-05",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [-340, 0],
+      "id": "c1000000-0000-4000-8000-000000000002",
+      "name": "Run Params"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "getAll",
+        "documentId": {
+          "__rl": true,
+          "value": "13tU3O6ZQFenMmnPGZY7_YBpocE6jSGDbea094bBPfs8",
+          "mode": "list",
+          "cachedResultName": "Payroll Doc",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13tU3O6ZQFenMmnPGZY7_YBpocE6jSGDbea094bBPfs8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Payroll",
+          "mode": "list",
+          "cachedResultName": "Payroll",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13tU3O6ZQFenMmnPGZY7_YBpocE6jSGDbea094bBPfs8/edit#gid=0"
+        },
+        "options": {
+          "returnAll": true
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [-120, 0],
+      "id": "c1000000-0000-4000-8000-000000000003",
+      "name": "Read Payroll",
+      "credentials": {
+        "googleApi": {
+          "id": "sU4xDJDYwc0k4N2l",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "getAll",
+        "documentId": {
+          "__rl": true,
+          "value": "13tU3O6ZQFenMmnPGZY7_YBpocE6jSGDbea094bBPfs8",
+          "mode": "list",
+          "cachedResultName": "Payroll Doc",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13tU3O6ZQFenMmnPGZY7_YBpocE6jSGDbea094bBPfs8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "EmployeeMaster",
+          "mode": "list",
+          "cachedResultName": "EmployeeMaster",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13tU3O6ZQFenMmnPGZY7_YBpocE6jSGDbea094bBPfs8/edit#gid=0"
+        },
+        "options": {
+          "returnAll": true
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [100, 0],
+      "id": "c1000000-0000-4000-8000-000000000004",
+      "name": "Read EmployeeMaster",
+      "credentials": {
+        "googleApi": {
+          "id": "sU4xDJDYwc0k4N2l",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const month = $('Run Params').first().json.month;\nconst pay = $('Read Payroll').all().map(i => i.json).filter(r => r.month === month);\nconst emps = Object.fromEntries($('Read EmployeeMaster').all().map(i => [i.json.employee_id, i.json]));\nreturn pay.map(p => ({ json: { ...p, email: emps[p.employee_id]?.email, phone: emps[p.employee_id]?.phone } }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [320, 0],
+      "id": "c1000000-0000-4000-8000-000000000005",
+      "name": "Merge + Prepare Payslips"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const PDFDocument = require('pdfkit');\nconst p = $input.item.json;\nconst doc = new PDFDocument({ size: 'A4', margin: 50 });\nconst chunks = [];\ndoc.on('data', c => chunks.push(c));\nconst done = new Promise(res => doc.on('end', res));\ndoc.fontSize(18).text('PAYSLIP', { align: 'center' });\ndoc.fontSize(10).text(`Month: ${p.month}`, { align: 'center' }).moveDown(2);\ndoc.fontSize(12).text(`Employee: ${p.name} (${p.employee_id})`);\ndoc.text(`Client account: ${p.client_account}`).moveDown();\nconst line = (label, val) => { doc.text(label, 50, doc.y, { continued: true, width: 300 }); doc.text(`AED ${val}`, { align: 'right' }); };\nline('Basic salary', p.basic);\nline('Allowances', p.allowances);\nline('Overtime', p.ot_pay);\nline('Deductions (absence)', `-${p.deductions}`);\ndoc.moveDown().fontSize(14);\nline('NET PAY', p.net);\ndoc.fontSize(8).moveDown(2).text('Generated automatically. Demo document - fictional data.', { align: 'center' });\ndoc.end();\nawait done;\nconst buf = Buffer.concat(chunks);\nreturn { json: { ...p }, binary: { payslip: { data: buf.toString('base64'), mimeType: 'application/pdf', fileName: `payslip-${p.employee_id}-${p.month}.pdf` } } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [540, -120],
+      "id": "c1000000-0000-4000-8000-000000000006",
+      "name": "Generate PDF Payslip"
+    },
+    {
+      "parameters": {
+        "fromEmail": "payroll@yourcompany.com",
+        "toEmail": "={{ $json.email }}",
+        "subject": "=Your payslip — {{ $json.month }}",
+        "text": "=Dear {{ $json.name }},\n\nPlease find attached your payslip for {{ $json.month }}.\n\nNet pay: AED {{ $json.net }}\n\nThis is an automatically generated demo document.",
+        "options": {
+          "attachments": "payslip"
+        }
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [760, -120],
+      "id": "c1000000-0000-4000-8000-000000000007",
+      "name": "Send Payslip Email",
+      "webhookId": "c2000000-0000-4000-8000-000000000007",
+      "credentials": {
+        "smtp": {
+          "id": "dyxFQDGxdETQtF68",
+          "name": "SMTP account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://httpbin.org/post",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"to\": \"{{ $json.phone }}\", \"type\": \"document\", \"caption\": \"Payslip {{ $json.month }}\"}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [980, -120],
+      "id": "c1000000-0000-4000-8000-000000000008",
+      "name": "Mock WhatsApp",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $('Merge + Prepare Payslips').all().map(i => i.json);\nconst byClient = {};\nfor (const r of rows) {\n  byClient[r.client_account] ??= { headcount: 0, gross: 0, ot: 0, net: 0 };\n  const c = byClient[r.client_account];\n  c.headcount++; c.gross += +r.gross; c.ot += +r.ot_pay; c.net += +r.net;\n}\nconst month = rows[0]?.month;\nlet html = `<h2>Payroll summary — ${month}</h2><table border=1 cellpadding=6><tr><th>Client</th><th>Headcount</th><th>Gross</th><th>OT</th><th>Net total</th></tr>`;\nfor (const [client, c] of Object.entries(byClient)) {\n  html += `<tr><td>${client}</td><td>${c.headcount}</td><td>${c.gross.toFixed(2)}</td><td>${c.ot.toFixed(2)}</td><td>${c.net.toFixed(2)}</td></tr>`;\n}\nhtml += `</table><p>Total payout: AED ${rows.reduce((s, r) => s + +r.net, 0).toFixed(2)} across ${rows.length} employees.</p>`;\nreturn [{ json: { html, month } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [540, 160],
+      "id": "c1000000-0000-4000-8000-000000000009",
+      "name": "Build Summary Report"
+    },
+    {
+      "parameters": {
+        "fromEmail": "payroll@yourcompany.com",
+        "toEmail": "manager@yourcompany.com",
+        "subject": "=Payroll summary {{ $json.month }}",
+        "html": "={{ $json.html }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [760, 160],
+      "id": "c1000000-0000-4000-8000-000000000010",
+      "name": "Send Summary Email",
+      "webhookId": "c2000000-0000-4000-8000-000000000010",
+      "credentials": {
+        "smtp": {
+          "id": "dyxFQDGxdETQtF68",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [[{ "node": "Run Params", "type": "main", "index": 0 }]]
+    },
+    "Run Params": {
+      "main": [[{ "node": "Read Payroll", "type": "main", "index": 0 }]]
+    },
+    "Read Payroll": {
+      "main": [[{ "node": "Read EmployeeMaster", "type": "main", "index": 0 }]]
+    },
+    "Read EmployeeMaster": {
+      "main": [[{ "node": "Merge + Prepare Payslips", "type": "main", "index": 0 }]]
+    },
+    "Merge + Prepare Payslips": {
+      "main": [[
+        { "node": "Generate PDF Payslip", "type": "main", "index": 0 },
+        { "node": "Build Summary Report", "type": "main", "index": 0 }
+      ]]
+    },
+    "Generate PDF Payslip": {
+      "main": [[{ "node": "Send Payslip Email", "type": "main", "index": 0 }]]
+    },
+    "Send Payslip Email": {
+      "main": [[{ "node": "Mock WhatsApp", "type": "main", "index": 0 }]]
+    },
+    "Build Summary Report": {
+      "main": [[{ "node": "Send Summary Email", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "c3000000-0000-4000-8000-000000000003",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d54a570a732d675db796dc35b251dcb4004def776948a046453383a579946ecb"
+  },
+  "nodeGroups": [],
+  "id": "payrollWfC0000001",
+  "tags": []
+}
