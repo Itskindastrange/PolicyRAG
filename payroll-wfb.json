@@ -5,7 +5,10 @@
       "parameters": {},
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
-      "position": [-560, 0],
+      "position": [
+        -560,
+        0
+      ],
       "id": "b1000000-0000-4000-8000-000000000001",
       "name": "Manual Trigger"
     },
@@ -31,14 +34,17 @@
       },
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [-340, 0],
+      "position": [
+        -340,
+        0
+      ],
       "id": "b1000000-0000-4000-8000-000000000002",
       "name": "Run Params"
     },
     {
       "parameters": {
         "authentication": "serviceAccount",
-        "operation": "getAll",
+        "operation": "read",
         "documentId": {
           "__rl": true,
           "value": "13tU3O6ZQFenMmnPGZY7_YBpocE6jSGDbea094bBPfs8",
@@ -49,17 +55,17 @@
         "sheetName": {
           "__rl": true,
           "value": "Exceptions",
-          "mode": "list",
-          "cachedResultName": "Exceptions",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13tU3O6ZQFenMmnPGZY7_YBpocE6jSGDbea094bBPfs8/edit#gid=0"
+          "mode": "name",
+          "cachedResultName": "Exceptions"
         },
-        "options": {
-          "returnAll": true
-        }
+        "options": {}
       },
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
-      "position": [-120, 0],
+      "position": [
+        -120,
+        0
+      ],
       "id": "b1000000-0000-4000-8000-000000000003",
       "name": "Read Exceptions",
       "credentials": {
@@ -75,14 +81,17 @@
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [100, 0],
+      "position": [
+        100,
+        0
+      ],
       "id": "b1000000-0000-4000-8000-000000000004",
       "name": "Exceptions Guard"
     },
     {
       "parameters": {
         "authentication": "serviceAccount",
-        "operation": "getAll",
+        "operation": "read",
         "documentId": {
           "__rl": true,
           "value": "13tU3O6ZQFenMmnPGZY7_YBpocE6jSGDbea094bBPfs8",
@@ -93,17 +102,17 @@
         "sheetName": {
           "__rl": true,
           "value": "Attendance",
-          "mode": "list",
-          "cachedResultName": "Attendance",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13tU3O6ZQFenMmnPGZY7_YBpocE6jSGDbea094bBPfs8/edit#gid=0"
+          "mode": "name",
+          "cachedResultName": "Attendance"
         },
-        "options": {
-          "returnAll": true
-        }
+        "options": {}
       },
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
-      "position": [320, 0],
+      "position": [
+        320,
+        0
+      ],
       "id": "b1000000-0000-4000-8000-000000000005",
       "name": "Read Attendance",
       "credentials": {
@@ -116,7 +125,7 @@
     {
       "parameters": {
         "authentication": "serviceAccount",
-        "operation": "getAll",
+        "operation": "read",
         "documentId": {
           "__rl": true,
           "value": "13tU3O6ZQFenMmnPGZY7_YBpocE6jSGDbea094bBPfs8",
@@ -127,17 +136,17 @@
         "sheetName": {
           "__rl": true,
           "value": "EmployeeMaster",
-          "mode": "list",
-          "cachedResultName": "EmployeeMaster",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13tU3O6ZQFenMmnPGZY7_YBpocE6jSGDbea094bBPfs8/edit#gid=0"
+          "mode": "name",
+          "cachedResultName": "EmployeeMaster"
         },
-        "options": {
-          "returnAll": true
-        }
+        "options": {}
       },
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
-      "position": [540, 0],
+      "position": [
+        540,
+        0
+      ],
       "id": "b1000000-0000-4000-8000-000000000006",
       "name": "Read EmployeeMaster",
       "credentials": {
@@ -153,7 +162,10 @@
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [760, 0],
+      "position": [
+        760,
+        0
+      ],
       "id": "b1000000-0000-4000-8000-000000000007",
       "name": "Calculate Payroll"
     },
@@ -171,9 +183,8 @@
         "sheetName": {
           "__rl": true,
           "value": "Payroll",
-          "mode": "list",
-          "cachedResultName": "Payroll",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13tU3O6ZQFenMmnPGZY7_YBpocE6jSGDbea094bBPfs8/edit#gid=0"
+          "mode": "name",
+          "cachedResultName": "Payroll"
         },
         "columns": {
           "mappingMode": "defineBelow",
@@ -193,18 +204,114 @@
           },
           "matchingColumns": [],
           "schema": [
-            { "id": "month", "displayName": "month", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "employee_id", "displayName": "employee_id", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "name", "displayName": "name", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "client_account", "displayName": "client_account", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "basic", "displayName": "basic", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "allowances", "displayName": "allowances", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "ot_pay", "displayName": "ot_pay", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "deductions", "displayName": "deductions", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "gross", "displayName": "gross", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "net", "displayName": "net", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "days_worked", "displayName": "days_worked", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "days_absent", "displayName": "days_absent", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true }
+            {
+              "id": "month",
+              "displayName": "month",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "employee_id",
+              "displayName": "employee_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "client_account",
+              "displayName": "client_account",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "basic",
+              "displayName": "basic",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "allowances",
+              "displayName": "allowances",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ot_pay",
+              "displayName": "ot_pay",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "deductions",
+              "displayName": "deductions",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "gross",
+              "displayName": "gross",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "net",
+              "displayName": "net",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "days_worked",
+              "displayName": "days_worked",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "days_absent",
+              "displayName": "days_absent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
           ],
           "attemptToConvertTypes": false,
           "convertFieldsToString": false
@@ -213,7 +320,10 @@
       },
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
-      "position": [980, -176],
+      "position": [
+        980,
+        -176
+      ],
       "id": "b1000000-0000-4000-8000-000000000008",
       "name": "Append Payroll",
       "credentials": {
@@ -229,7 +339,10 @@
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1200, -176],
+      "position": [
+        1200,
+        -176
+      ],
       "id": "b1000000-0000-4000-8000-000000000009",
       "name": "Build SIF File"
     },
@@ -237,7 +350,7 @@
       "parameters": {
         "fromEmail": "payroll@yourcompany.com",
         "toEmail": "manager@yourcompany.com",
-        "subject": "=WPS SIF file — {{ $json.edr_count }} employees, AED {{ $json.total }}",
+        "subject": "=WPS SIF file \u2014 {{ $json.edr_count }} employees, AED {{ $json.total }}",
         "text": "=Attached is the UAE WPS SIF file for the current payroll run.\n\nEmployees (EDR rows): {{ $json.edr_count }}\nTotal salaries: AED {{ $json.total }}\nFile: {{ $json.filename }}\n\nPlease upload this file to the bank's WPS portal.",
         "options": {
           "attachments": "data"
@@ -245,7 +358,10 @@
       },
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
-      "position": [1420, -176],
+      "position": [
+        1420,
+        -176
+      ],
       "id": "b1000000-0000-4000-8000-000000000010",
       "name": "Send SIF Email",
       "webhookId": "b2000000-0000-4000-8000-000000000010",
@@ -270,9 +386,8 @@
         "sheetName": {
           "__rl": true,
           "value": "OliveEntry",
-          "mode": "list",
-          "cachedResultName": "OliveEntry",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13tU3O6ZQFenMmnPGZY7_YBpocE6jSGDbea094bBPfs8/edit#gid=0"
+          "mode": "name",
+          "cachedResultName": "OliveEntry"
         },
         "columns": {
           "mappingMode": "defineBelow",
@@ -289,15 +404,87 @@
           },
           "matchingColumns": [],
           "schema": [
-            { "id": "month", "displayName": "month", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "employee_code", "displayName": "employee_code", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "employee_name", "displayName": "employee_name", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "basic", "displayName": "basic", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "housing", "displayName": "housing", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "transport", "displayName": "transport", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "overtime_amount", "displayName": "overtime_amount", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "absence_deduction", "displayName": "absence_deduction", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "net_pay", "displayName": "net_pay", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true }
+            {
+              "id": "month",
+              "displayName": "month",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "employee_code",
+              "displayName": "employee_code",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "employee_name",
+              "displayName": "employee_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "basic",
+              "displayName": "basic",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "housing",
+              "displayName": "housing",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "transport",
+              "displayName": "transport",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "overtime_amount",
+              "displayName": "overtime_amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "absence_deduction",
+              "displayName": "absence_deduction",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "net_pay",
+              "displayName": "net_pay",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
           ],
           "attemptToConvertTypes": false,
           "convertFieldsToString": false
@@ -306,7 +493,10 @@
       },
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
-      "position": [980, 176],
+      "position": [
+        980,
+        176
+      ],
       "id": "b1000000-0000-4000-8000-000000000011",
       "name": "Append OliveEntry",
       "credentials": {
@@ -320,34 +510,108 @@
   "pinData": {},
   "connections": {
     "Manual Trigger": {
-      "main": [[{ "node": "Run Params", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Run Params",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Run Params": {
-      "main": [[{ "node": "Read Exceptions", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Read Exceptions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Read Exceptions": {
-      "main": [[{ "node": "Exceptions Guard", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Exceptions Guard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Exceptions Guard": {
-      "main": [[{ "node": "Read Attendance", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Read Attendance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Read Attendance": {
-      "main": [[{ "node": "Read EmployeeMaster", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Read EmployeeMaster",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Read EmployeeMaster": {
-      "main": [[{ "node": "Calculate Payroll", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Calculate Payroll",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Calculate Payroll": {
-      "main": [[
-        { "node": "Append Payroll", "type": "main", "index": 0 },
-        { "node": "Append OliveEntry", "type": "main", "index": 0 }
-      ]]
+      "main": [
+        [
+          {
+            "node": "Append Payroll",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Append OliveEntry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Append Payroll": {
-      "main": [[{ "node": "Build SIF File", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Build SIF File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Build SIF File": {
-      "main": [[{ "node": "Send SIF Email", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Send SIF Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,

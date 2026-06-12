@@ -10,7 +10,10 @@
       },
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.1,
-      "position": [-400, 0],
+      "position": [
+        -400,
+        0
+      ],
       "id": "a1000000-0000-4000-8000-000000000001",
       "name": "Webhook",
       "webhookId": "b2000000-0000-4000-8000-000000000001"
@@ -43,7 +46,10 @@
       },
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [-180, 0],
+      "position": [
+        -180,
+        0
+      ],
       "id": "a1000000-0000-4000-8000-000000000002",
       "name": "Validate Webhook Secret"
     },
@@ -57,7 +63,10 @@
       },
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
-      "position": [-180, 192],
+      "position": [
+        -180,
+        192
+      ],
       "id": "a1000000-0000-4000-8000-000000000003",
       "name": "Respond Unauthorized"
     },
@@ -75,9 +84,8 @@
         "sheetName": {
           "__rl": true,
           "value": "AttendanceRaw",
-          "mode": "list",
-          "cachedResultName": "AttendanceRaw",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13tU3O6ZQFenMmnPGZY7_YBpocE6jSGDbea094bBPfs8/edit#gid=0"
+          "mode": "name",
+          "cachedResultName": "AttendanceRaw"
         },
         "columns": {
           "mappingMode": "defineBelow",
@@ -89,10 +97,42 @@
           },
           "matchingColumns": [],
           "schema": [
-            { "id": "received_at", "displayName": "received_at", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "supervisor_phone", "displayName": "supervisor_phone", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "payload", "displayName": "payload", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "status", "displayName": "status", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true }
+            {
+              "id": "received_at",
+              "displayName": "received_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "supervisor_phone",
+              "displayName": "supervisor_phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "payload",
+              "displayName": "payload",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
           ],
           "attemptToConvertTypes": false,
           "convertFieldsToString": false
@@ -101,7 +141,10 @@
       },
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
-      "position": [40, 0],
+      "position": [
+        40,
+        0
+      ],
       "id": "a1000000-0000-4000-8000-000000000004",
       "name": "Append AttendanceRaw",
       "credentials": {
@@ -114,7 +157,7 @@
     {
       "parameters": {
         "authentication": "serviceAccount",
-        "operation": "getAll",
+        "operation": "read",
         "documentId": {
           "__rl": true,
           "value": "13tU3O6ZQFenMmnPGZY7_YBpocE6jSGDbea094bBPfs8",
@@ -125,17 +168,17 @@
         "sheetName": {
           "__rl": true,
           "value": "EmployeeMaster",
-          "mode": "list",
-          "cachedResultName": "EmployeeMaster",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13tU3O6ZQFenMmnPGZY7_YBpocE6jSGDbea094bBPfs8/edit#gid=0"
+          "mode": "name",
+          "cachedResultName": "EmployeeMaster"
         },
-        "options": {
-          "returnAll": true
-        }
+        "options": {}
       },
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
-      "position": [260, 0],
+      "position": [
+        260,
+        0
+      ],
       "id": "a1000000-0000-4000-8000-000000000005",
       "name": "Read EmployeeMaster",
       "credentials": {
@@ -153,12 +196,15 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"model\": \"llama-3.3-70b-versatile\",\n  \"temperature\": 0,\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are a payroll timesheet parser. Input: a message from a site supervisor containing attendance data (free text or structured), plus a JSON roster of valid employees.\\n\\nOutput STRICT JSON only, no markdown fences, with this schema:\\n{\\n  \\\"valid_rows\\\": [{\\\"employee_id\\\": \\\"...\\\", \\\"date\\\": \\\"YYYY-MM-DD\\\", \\\"hours\\\": <number>, \\\"ot_hours\\\": <number>, \\\"ot_type\\\": \\\"regular\\\"|\\\"holiday\\\"|\\\"\\\", \\\"site\\\": \\\"...\\\"}],\\n  \\\"anomalies\\\": [{\\\"employee_id\\\": \\\"...\\\", \\\"reason\\\": \\\"...\\\", \\\"severity\\\": \\\"high\\\"|\\\"medium\\\"|\\\"low\\\", \\\"raw\\\": \\\"...\\\"}]\\n}\\n\\nFlag as anomalies (do NOT include in valid_rows):\\n- employee_id not present in the roster\\n- hours > 12 for a single day\\n- duplicate date for the same employee within this message\\n- rows with missing/unparseable date or hours\\nSeverity: unknown employee = high; hours > 12 = high; duplicate = medium; unparseable = medium.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"=Roster: {{ JSON.stringify($('Read EmployeeMaster').all().map(i => i.json.employee_id)) }}\\n\\nMessage from {{ $('Webhook').first().json.body.from }}: {{ $('Webhook').first().json.body.text }}\"\n    }\n  ]\n}",
+        "jsonBody": "={{ JSON.stringify({ \"model\": \"llama-3.3-70b-versatile\", \"temperature\": 0, \"messages\": [{ \"role\": \"system\", \"content\": \"You are a payroll timesheet parser. Input: a message from a site supervisor containing attendance data (free text or structured), plus a JSON roster of valid employees.\\n\\nOutput STRICT JSON only, no markdown fences, with this schema:\\n{\\n  \\\"valid_rows\\\": [{\\\"employee_id\\\": \\\"...\\\", \\\"date\\\": \\\"YYYY-MM-DD\\\", \\\"hours\\\": <number>, \\\"ot_hours\\\": <number>, \\\"ot_type\\\": \\\"regular\\\"|\\\"holiday\\\"|\\\"\\\", \\\"site\\\": \\\"...\\\"}],\\n  \\\"anomalies\\\": [{\\\"employee_id\\\": \\\"...\\\", \\\"reason\\\": \\\"...\\\", \\\"severity\\\": \\\"high\\\"|\\\"medium\\\"|\\\"low\\\", \\\"raw\\\": \\\"...\\\"}]\\n}\\n\\nFlag as anomalies (do NOT include in valid_rows):\\n- employee_id not present in the roster\\n- hours > 12 for a single day\\n- duplicate date for the same employee within this message\\n- rows with missing/unparseable date or hours\\nSeverity: unknown employee = high; hours > 12 = high; duplicate = medium; unparseable = medium.\" }, { \"role\": \"user\", \"content\": \"Roster: \" + JSON.stringify($('Read EmployeeMaster').all().map(i => i.json.employee_id)) + \"\\n\\nMessage from \" + String($('Webhook').first().json.body.from) + \": \" + String($('Webhook').first().json.body.text) }] }) }}",
         "options": {}
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [480, 0],
+      "position": [
+        480,
+        0
+      ],
       "id": "a1000000-0000-4000-8000-000000000006",
       "name": "Groq Chat Model",
       "retryOnFail": true,
@@ -176,7 +222,10 @@
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [700, 0],
+      "position": [
+        700,
+        0
+      ],
       "id": "a1000000-0000-4000-8000-000000000007",
       "name": "Parse AI Output"
     },
@@ -207,7 +256,10 @@
       },
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [940, -176],
+      "position": [
+        940,
+        -176
+      ],
       "id": "a1000000-0000-4000-8000-000000000008",
       "name": "Has Valid Rows"
     },
@@ -218,7 +270,10 @@
       },
       "type": "n8n-nodes-base.splitOut",
       "typeVersion": 1,
-      "position": [1160, -176],
+      "position": [
+        1160,
+        -176
+      ],
       "id": "a1000000-0000-4000-8000-000000000009",
       "name": "Split Out valid_rows"
     },
@@ -236,9 +291,8 @@
         "sheetName": {
           "__rl": true,
           "value": "Attendance",
-          "mode": "list",
-          "cachedResultName": "Attendance",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13tU3O6ZQFenMmnPGZY7_YBpocE6jSGDbea094bBPfs8/edit#gid=0"
+          "mode": "name",
+          "cachedResultName": "Attendance"
         },
         "columns": {
           "mappingMode": "defineBelow",
@@ -252,12 +306,60 @@
           },
           "matchingColumns": [],
           "schema": [
-            { "id": "employee_id", "displayName": "employee_id", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "date", "displayName": "date", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "hours", "displayName": "hours", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "ot_hours", "displayName": "ot_hours", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "ot_type", "displayName": "ot_type", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "site", "displayName": "site", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true }
+            {
+              "id": "employee_id",
+              "displayName": "employee_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "date",
+              "displayName": "date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "hours",
+              "displayName": "hours",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ot_hours",
+              "displayName": "ot_hours",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ot_type",
+              "displayName": "ot_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "site",
+              "displayName": "site",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
           ],
           "attemptToConvertTypes": false,
           "convertFieldsToString": false
@@ -266,7 +368,10 @@
       },
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
-      "position": [1380, -176],
+      "position": [
+        1380,
+        -176
+      ],
       "id": "a1000000-0000-4000-8000-000000000010",
       "name": "Append Attendance",
       "credentials": {
@@ -303,7 +408,10 @@
       },
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [940, 176],
+      "position": [
+        940,
+        176
+      ],
       "id": "a1000000-0000-4000-8000-000000000011",
       "name": "Has Anomalies"
     },
@@ -314,7 +422,10 @@
       },
       "type": "n8n-nodes-base.splitOut",
       "typeVersion": 1,
-      "position": [1160, 176],
+      "position": [
+        1160,
+        176
+      ],
       "id": "a1000000-0000-4000-8000-000000000012",
       "name": "Split Out anomalies"
     },
@@ -332,9 +443,8 @@
         "sheetName": {
           "__rl": true,
           "value": "Exceptions",
-          "mode": "list",
-          "cachedResultName": "Exceptions",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13tU3O6ZQFenMmnPGZY7_YBpocE6jSGDbea094bBPfs8/edit#gid=0"
+          "mode": "name",
+          "cachedResultName": "Exceptions"
         },
         "columns": {
           "mappingMode": "defineBelow",
@@ -348,12 +458,60 @@
           },
           "matchingColumns": [],
           "schema": [
-            { "id": "flagged_at", "displayName": "flagged_at", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "employee_id", "displayName": "employee_id", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "reason", "displayName": "reason", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "severity", "displayName": "severity", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "raw", "displayName": "raw", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
-            { "id": "resolved", "displayName": "resolved", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true }
+            {
+              "id": "flagged_at",
+              "displayName": "flagged_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "employee_id",
+              "displayName": "employee_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "severity",
+              "displayName": "severity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "raw",
+              "displayName": "raw",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "resolved",
+              "displayName": "resolved",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
           ],
           "attemptToConvertTypes": false,
           "convertFieldsToString": false
@@ -362,7 +520,10 @@
       },
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
-      "position": [1380, 176],
+      "position": [
+        1380,
+        176
+      ],
       "id": "a1000000-0000-4000-8000-000000000013",
       "name": "Append Exceptions",
       "credentials": {
@@ -382,7 +543,10 @@
       },
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
-      "position": [1600, 176],
+      "position": [
+        1600,
+        176
+      ],
       "id": "a1000000-0000-4000-8000-000000000014",
       "name": "Send Alert Email",
       "webhookId": "b2000000-0000-4000-8000-000000000002",
@@ -404,7 +568,10 @@
       },
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
-      "position": [940, 0],
+      "position": [
+        940,
+        0
+      ],
       "id": "a1000000-0000-4000-8000-000000000015",
       "name": "Respond 200"
     }
@@ -412,50 +579,144 @@
   "pinData": {},
   "connections": {
     "Webhook": {
-      "main": [[{ "node": "Validate Webhook Secret", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Validate Webhook Secret",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Validate Webhook Secret": {
       "main": [
-        [{ "node": "Append AttendanceRaw", "type": "main", "index": 0 }],
-        [{ "node": "Respond Unauthorized", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "Append AttendanceRaw",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Unauthorized",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
     "Append AttendanceRaw": {
-      "main": [[{ "node": "Read EmployeeMaster", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Read EmployeeMaster",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Read EmployeeMaster": {
-      "main": [[{ "node": "Groq Chat Model", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Groq Chat Model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Groq Chat Model": {
-      "main": [[{ "node": "Parse AI Output", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Parse AI Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Parse AI Output": {
-      "main": [[
-        { "node": "Has Valid Rows", "type": "main", "index": 0 },
-        { "node": "Has Anomalies", "type": "main", "index": 0 },
-        { "node": "Respond 200", "type": "main", "index": 0 }
-      ]]
+      "main": [
+        [
+          {
+            "node": "Has Valid Rows",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Has Anomalies",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Respond 200",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Has Valid Rows": {
       "main": [
-        [{ "node": "Split Out valid_rows", "type": "main", "index": 0 }],
+        [
+          {
+            "node": "Split Out valid_rows",
+            "type": "main",
+            "index": 0
+          }
+        ],
         []
       ]
     },
     "Split Out valid_rows": {
-      "main": [[{ "node": "Append Attendance", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Append Attendance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Has Anomalies": {
       "main": [
-        [{ "node": "Split Out anomalies", "type": "main", "index": 0 }],
+        [
+          {
+            "node": "Split Out anomalies",
+            "type": "main",
+            "index": 0
+          }
+        ],
         []
       ]
     },
     "Split Out anomalies": {
-      "main": [[{ "node": "Append Exceptions", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Append Exceptions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Append Exceptions": {
-      "main": [[{ "node": "Send Alert Email", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Send Alert Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
