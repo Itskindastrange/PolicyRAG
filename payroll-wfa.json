@@ -172,7 +172,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const raw = $input.first().json.message?.content ?? $input.first().json.text ?? $input.first().json.content ?? '';\nlet parsed;\ntry {\n  parsed = JSON.parse(String(raw).replace(/^```json\\s*|\\s*```$/g, '').trim());\n} catch (e) {\n  parsed = { valid_rows: [], anomalies: [{ employee_id: 'PARSE_ERROR', reason: 'AI output unparseable: ' + e.message, severity: 'high', raw: String(raw).slice(0, 500) }] };\n}\nconst valid_rows = parsed.valid_rows ?? [];\nconst anomalies = parsed.anomalies ?? [];\nreturn [{ json: { valid_rows, anomalies, n_valid: valid_rows.length, n_anomalies: anomalies.length } }];"
+        "jsCode": "const r = $input.first().json; const raw = r.choices?.[0]?.message?.content ?? r.message?.content ?? r.text ?? r.content ?? '';\nlet parsed;\ntry {\n  parsed = JSON.parse(String(raw).replace(/^```json\\s*|\\s*```$/g, '').trim());\n} catch (e) {\n  parsed = { valid_rows: [], anomalies: [{ employee_id: 'PARSE_ERROR', reason: 'AI output unparseable: ' + e.message, severity: 'high', raw: String(raw).slice(0, 500) }] };\n}\nconst valid_rows = parsed.valid_rows ?? [];\nconst anomalies = parsed.anomalies ?? [];\nreturn [{ json: { valid_rows, anomalies, n_valid: valid_rows.length, n_anomalies: anomalies.length } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
