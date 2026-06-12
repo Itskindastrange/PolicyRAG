@@ -19,3 +19,4 @@ eval/report.json
 
 # OS
 .DS_Store
+env/
