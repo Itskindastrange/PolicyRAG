@@ -1702,6 +1702,67 @@ docker stop n8n && docker rm n8n
 
 ---
 
+### Testing Docker Locally Before VPS
+
+Before pushing to a VPS, run the official image locally to verify your workflows and credentials carry over. This is the correct order: test locally → confirm working → deploy to VPS.
+
+**Steps (verified working):**
+
+```bash
+# 1. Stop local n8n first — both can't use port 5678
+pkill -f n8n   # or Ctrl+C the terminal running n8n
+
+# 2. Run official image — mounts your existing ~/.n8n data
+docker run -d \
+  --name n8n \
+  --restart unless-stopped \
+  -p 5678:5678 \
+  -v ~/.n8n:/home/node/.n8n \
+  n8nio/n8n
+
+# 3. Check it's running
+docker ps
+
+# 4. Watch logs
+docker logs n8n -f
+
+# 5. Open http://localhost:5678 — workflows + credentials should be there
+```
+
+**What we discovered running this:**
+
+- **No custom Dockerfile needed** — official `n8nio/n8n` image is sufficient as long as you have no community nodes installed. Workflows and credentials live in `~/.n8n`, not inside the image. Docker mounts that directory at runtime.
+
+- **Community nodes = custom Dockerfile** — if Settings → Community Nodes has anything installed, those live inside the n8n process, not in `~/.n8n`. They won't be in the official image — you'd need a Dockerfile that installs them.
+
+- **Docker auto-upgraded n8n** — pulling `n8nio/n8n:latest` gave version `2.25.7` even though local install was `2.23.3`. The `-v ~/.n8n:/home/node/.n8n` mount triggered automatic DB migrations on startup. This is safe — n8n migrations are backwards-compatible.
+
+- **"Processed 0 workflows" in logs is normal** — that log line counts only published workflows in the dependency index, not total workflows. Your workflows are in the SQLite database and appear correctly in the UI.
+
+- **Workflow + Google Form end-to-end worked immediately** — Apps Script → ngrok → Docker container → full pipeline. No reconfiguration needed because credentials are in `~/.n8n`.
+
+- **`~/.n8n` is the single source of truth** — workflows, credentials, execution history, settings all live there. Docker is just the runtime wrapper. Backup `~/.n8n` and you can restore anywhere.
+
+**Useful Docker commands:**
+
+```bash
+docker ps                    # see running containers
+docker logs n8n -f           # live log stream
+docker stop n8n              # stop container
+docker start n8n             # start existing container
+docker rm n8n                # delete container (data in ~/.n8n stays safe)
+docker pull n8nio/n8n        # pull latest image (for upgrades)
+```
+
+**Upgrade process:**
+```bash
+docker pull n8nio/n8n
+docker stop n8n && docker rm n8n
+# re-run the docker run command — ~/.n8n data persists, migrations run automatically
+```
+
+---
+
 ### Comparison
 
 | | n8n Cloud | Node.js + PM2 | Docker (recommended) |

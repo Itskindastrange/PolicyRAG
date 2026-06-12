@@ -303,5 +303,40 @@
     "mtime": 1780664420.8549957,
     "ast_hash": "5c856879bb4a68d3e666a785b04fbfdc",
     "semantic_hash": ""
+  },
+  "/Users/mohsin/code/n8n/workflow4-fixed.json": {
+    "mtime": 1781110281.3033216,
+    "ast_hash": "34594c188440b57121680865a4131d3c",
+    "semantic_hash": ""
+  },
+  "/Users/mohsin/code/n8n/n8n-guide.md": {
+    "mtime": 1781263651.6904817,
+    "ast_hash": "790721450f0265ee0d933c2f3f78991d",
+    "semantic_hash": ""
+  },
+  "/Users/mohsin/code/n8n/2026-06-09_22-42-09.png": {
+    "mtime": 1781028085.5575962,
+    "ast_hash": "e1ca832bbd374396330d3c4df9cdd4dc",
+    "semantic_hash": ""
+  },
+  "/Users/mohsin/code/n8n/image-1.png": {
+    "mtime": 1780941152.743106,
+    "ast_hash": "cb1378f1cb25f1168c14d652998cdfb8",
+    "semantic_hash": ""
+  },
+  "/Users/mohsin/code/n8n/image-2.png": {
+    "mtime": 1780941196.523271,
+    "ast_hash": "073e71e2cee362374ea7a065e41d9925",
+    "semantic_hash": ""
+  },
+  "/Users/mohsin/code/n8n/image-3.png": {
+    "mtime": 1781028665.8246663,
+    "ast_hash": "09997d580a95c1a37b75dc069966d77a",
+    "semantic_hash": ""
+  },
+  "/Users/mohsin/code/n8n/image.png": {
+    "mtime": 1780941135.810762,
+    "ast_hash": "cba6c7d86ef8d3b80ee4f327d08e6467",
+    "semantic_hash": ""
   }
 }
