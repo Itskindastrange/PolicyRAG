@@ -519,12 +519,155 @@
       "position": [352, 176],
       "id": "d1a405da-fbfc-4ec3-ae2d-b19a06130dd9",
       "name": "Respond to Webhook1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "secret-check-cond-001",
+              "leftValue": "={{ $json.headers['x-webhook-secret'] }}",
+              "rightValue": "={{ $env.WEBHOOK_SECRET }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": false,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [-160, 16],
+      "id": "e5f6a7b8-c9d0-1234-ef01-556677889900",
+      "name": "Validate Webhook Secret"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"status\": \"unauthorized\",\n  \"message\": \"Invalid or missing webhook secret.\"\n}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [-160, 192],
+      "id": "f6a7b8c9-d0e1-2345-f012-667788990011",
+      "name": "Respond Unauthorized"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "getAll",
+        "documentId": {
+          "__rl": true,
+          "value": "15n0KMpKOK0lE6wqL80B0g9kOKRVj-4UQv8CMD-TsLEw",
+          "mode": "list",
+          "cachedResultName": "Agency Requests",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/15n0KMpKOK0lE6wqL80B0g9kOKRVj-4UQv8CMD-TsLEw/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/15n0KMpKOK0lE6wqL80B0g9kOKRVj-4UQv8CMD-TsLEw/edit#gid=0"
+        },
+        "options": {
+          "returnAll": true
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [352, 96],
+      "id": "f1a2b3c4-d5e6-7890-abcd-112233445566",
+      "name": "Read Sheet for Duplicates",
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "googleApi": {
+          "id": "sU4xDJDYwc0k4N2l",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const thirtyMinutesAgo = Date.now() - (30 * 60 * 1000);\nconst incomingEmail = ($('Validate Input').first().json.body.email || '').trim().toLowerCase();\nconst incomingCategory = ($('Validate Input').first().json.body.category || '').trim().toLowerCase();\n\nconst rows = $input.all();\nlet isDuplicate = false;\n\nfor (const row of rows) {\n  const rowEmail = (row.json.email || '').trim().toLowerCase();\n  const rowCategory = (row.json.category || '').trim().toLowerCase();\n  const rowTimestamp = row.json.timestamp ? new Date(row.json.timestamp).getTime() : 0;\n\n  if (\n    rowEmail === incomingEmail &&\n    rowCategory === incomingCategory &&\n    !isNaN(rowTimestamp) &&\n    rowTimestamp > thirtyMinutesAgo\n  ) {\n    isDuplicate = true;\n    break;\n  }\n}\n\nreturn {\n  json: {\n    isDuplicate,\n    body: $('Validate Input').first().json.body\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [560, 96],
+      "id": "a2b3c4d5-e6f7-8901-bcde-223344556677",
+      "name": "Check Duplicate"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "dup-check-cond-001",
+              "leftValue": "={{ $json.isDuplicate }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [768, 96],
+      "id": "b3c4d5e6-f7a8-9012-cdef-334455667788",
+      "name": "If Duplicate"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"status\": \"duplicate\",\n  \"message\": \"A complaint with the same email and category was already submitted in the last 30 minutes. Please wait before resubmitting.\"\n}",
+        "options": {
+          "responseCode": 429
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [976, 272],
+      "id": "c4d5e6f7-a8b9-0123-def0-445566778899",
+      "name": "Respond Duplicate"
     }
   ],
   "pinData": {},
   "connections": {
     "Webhook": {
-      "main": [[{ "node": "Validate Input", "type": "main", "index": 0 }]]
+      "main": [[{ "node": "Validate Webhook Secret", "type": "main", "index": 0 }]]
+    },
+    "Validate Webhook Secret": {
+      "main": [
+        [{ "node": "Validate Input", "type": "main", "index": 0 }],
+        [{ "node": "Respond Unauthorized", "type": "main", "index": 0 }]
+      ]
     },
     "Send an Ack Email": {
       "main": [[]]
@@ -604,11 +747,23 @@
     },
     "If": {
       "main": [
+        [{ "node": "Read Sheet for Duplicates", "type": "main", "index": 0 }],
+        [{ "node": "Respond to Webhook1", "type": "main", "index": 0 }]
+      ]
+    },
+    "Read Sheet for Duplicates": {
+      "main": [[{ "node": "Check Duplicate", "type": "main", "index": 0 }]]
+    },
+    "Check Duplicate": {
+      "main": [[{ "node": "If Duplicate", "type": "main", "index": 0 }]]
+    },
+    "If Duplicate": {
+      "main": [
+        [{ "node": "Respond Duplicate", "type": "main", "index": 0 }],
         [
           { "node": "Respond to Webhook", "type": "main", "index": 0 },
           { "node": "Normalize Fields", "type": "main", "index": 0 }
-        ],
-        [{ "node": "Respond to Webhook1", "type": "main", "index": 0 }]
+        ]
       ]
     }
   },
