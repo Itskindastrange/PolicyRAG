@@ -1710,6 +1710,311 @@ No new database or cache needed — the Google Sheets log that already exists fo
 
 ---
 
+### Workflow 5 — UAE Payroll Automation (3-Workflow System: Intake → Payroll Run → Distribution)
+
+**Goal:** Replicate a real end-to-end UAE payroll process in n8n. Timesheets arrive (mock WhatsApp webhook) → AI validates them → salaries are calculated → a **WPS SIF** bank file is generated → PDF payslips and a summary report are distributed. The payroll system-of-record has no API, so a clean structured Google Sheet stands in as the source of truth.
+
+**Motivation:** Built to mirror an Upwork-style payroll-automation brief: AI-assisted intake, deterministic salary math, bank-compliant file output, and document distribution — a domain where correctness (money, to the fil) matters more than cleverness.
+
+**Architecture — three separate workflows, each one responsibility:**
+
+| Workflow | Trigger | Responsibility |
+|---|---|---|
+| **WF-A — Intake + AI Validation** | Webhook (mock WhatsApp) | Receive timesheet, AI-validate, flag exceptions |
+| **WF-B — Batch Run + WPS SIF** | Manual | Calculate payroll, write the WPS SIF bank file |
+| **WF-C — Payslip Distribution + Summary** | Manual | Generate PDF payslips, email them, build summary report |
+
+Splitting into three keeps each testable in isolation and matches the real cadence (intake is continuous; payroll runs once per cycle; distribution happens after sign-off).
+
+**Stack:** Mock WhatsApp webhook → Groq (LLM validation) → Google Sheets (system of record) → Code nodes (salary math, SIF builder, `pdfkit` payslips) → SMTP.
+
+**Google Sheet tabs (single document, ID kept out of git as `YOUR_SHEET_DOC_ID`):**
+`EmployeeMaster` (one row per employee: basic, allowances, IBAN, labour card, agent/bank IDs), `AttendanceRaw`, `Attendance` (clean, per-day rows), `Exceptions`, `Payroll` (calc output), `OliveEntry` (system-of-record handoff).
+
+---
+
+#### WF-A — Intake + AI Validation
+
+**Node flow:**
+```
+Webhook (POST /payroll-intake, X-Webhook-Secret)
+    → Validate Secret (IF: header === $env.WEBHOOK_SECRET) ── no ──> Respond 401
+        └─ yes → Validate Payload (Code: required fields, shapes)
+                   → Groq Validate (HTTP: sanity-check the timesheet)
+                     → Parse AI Response (Code: choices[0].message.content → JSON)
+                       → Route (IF valid?) ── no ──> Append Exceptions row + Respond flagged
+                          └─ yes → Append Attendance rows → Respond 200 (accepted)
+```
+
+**Key points:**
+- Same webhook-secret pattern as Workflow 4 (`X-Webhook-Secret` header vs `$env.WEBHOOK_SECRET`, needs `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`).
+- Groq response is read at `choices[0].message.content` (a JSON **string**) — parse it, never use the raw object. Same lesson as Workflow 3.
+- Bad/ambiguous timesheets are written to the `Exceptions` tab rather than thrown — humans resolve them before payroll runs (WF-B's first node refuses to run while unresolved exceptions exist, unless `override_exceptions=true`).
+- All 7 intake tests pass via a shell harness: `payroll/tests/test-wfa.sh <secret>` (wrong-secret → 401, missing fields → flagged, valid → Attendance appended).
+
+**How an "exception" is decided.** Groq first *extracts* structured rows from the free text (`{employee_id, date, hours, ot_hours, ot_type}`); then each row is *validated*. A row becomes an exception (anomaly) when:
+- **Unknown employee** — `employee_id` isn't in `EmployeeMaster` (e.g. `EMP999`).
+- **Implausible hours** — outside a sane shift range (e.g. a 16-hour day).
+
+Clean rows are appended to `Attendance`; flagged rows go to the `Exceptions` tab with a `flagged_at` timestamp + reason, and the webhook returns `{accepted, anomalies}`. Determinism is the point: the AI only *extracts and flags* — it never decides pay, and anything it's unsure about is quarantined for a human rather than silently entering payroll.
+
+---
+
+#### WF-B — Payroll Run + WPS SIF
+
+**Node flow:**
+```
+Manual Trigger → Run Params (month) → Read Exceptions → Exceptions Guard (block if unresolved)
+    → Read Attendance → Read EmployeeMaster → Calculate Payroll
+        → Append Payroll → Build SIF File → Send SIF Email
+        → Append OliveEntry
+```
+
+**The salary math (per employee, deterministic):**
+```
+hourlyRate   = basic / 30 / 8
+dailyRate    = basic / 30
+otPay        = Σ hourlyRate × ot_hours × (ot_type === 'holiday' ? 1.5 : 1.25)
+daysAbsent   = max(0, 26 − daysWorked)
+deductions   = dailyRate × daysAbsent
+gross        = basic + allowances
+net          = gross + otPay − deductions
+```
+30-day month for rate basis, 26 working days for absence. Everything reconciles to the fil (2 decimals).
+
+**The WPS SIF file (UAE Wage Protection System):**
+
+**What WPS is:** the UAE Central Bank's **Wage Protection System** — a legal mandate that employers pay salaries through approved banks/exchanges (not cash). **SIF** = **Salary Information File**, the flat file the bank ingests to actually disburse each salary to each employee's IBAN.
+
+The SIF is a flat CSV the bank ingests. Structure is strict:
+- **EDR rows first** — one Employee Detail Record per worker: `EDR, labour_card, agent_id, IBAN, payStart, payEnd, days_worked, fixed_amount, variable_amount, days_absent`. `fixed = basic + allowances − deductions`; `variable = otPay`.
+- **SCR control row last** — Salary Control Record: `SCR, employer_id, employer_bank, creation_date, creation_time, MMYYYY, record_count, total_amount, AED, ` — `record_count` must equal the EDR count and `total_amount` must equal the sum of (fixed + variable) across all EDRs.
+- **Filename** — 25 characters before `.sif`: 13-digit employer ID + `YYMMDD` + `HHMMSS`.
+
+**Reconciliation is the acceptance test:** sum every EDR's `fixed + variable`, compare to the SCR total. For the demo run, 8 EDRs summed to **AED 35258.55**, matching the SCR control total exactly — to the fil. (All employee identifiers — IBANs, labour cards, names — are fictional demo data and are masked here.)
+
+**Is the SIF dynamic or static? Is it stored in the sheet?** **Dynamic, generated fresh every run — not stored in Google Sheets.** The `Build SIF File` Code node reads `$('Calculate Payroll').all()` and constructs each EDR from that employee's computed pay (basic, allowances, deductions, OT) plus their IBAN / labour card / agent ID, the pay-period dates, and a timestamped filename. Change attendance or employee data → different EDRs, different total, different filename. What *lives* in the sheet is the underlying per-employee numbers (the `Payroll` tab); the formatted `.sif` itself is produced in memory as a **binary file attachment** and emailed/downloaded, never written to a tab.
+
+**OliveEntry — the "no-API" bridge.** The client's payroll system of record (**Olive Payroll**) has **no API**, so it can't be written to programmatically. The workaround: WF-B's `Append OliveEntry` node writes one **clean, structured row per employee** to a dedicated `OliveEntry` Google Sheet tab, formatted exactly how Olive expects an import. A human (or a CSV import) then loads that tab into Olive. This is the general pattern for an API-less system — *generate clean, import-ready output it can ingest manually* instead of integrating directly. (The bank is the second no-API bridge: same idea, via the generated SIF file uploaded to the WPS portal.)
+
+---
+
+#### WF-C — Payslip Distribution + Summary
+
+**Node flow:**
+```
+Manual Trigger → Run Params (month) → Read Payroll → Read EmployeeMaster
+    → Merge + Prepare Payslips (join pay+employee, dedup by employee_id)
+        ├── Generate PDF Payslip (Code: pdfkit, one PDF per employee)
+        │      → Send Payslip Email (PDF attached) → Mock WhatsApp (httpRequest)
+        └── Build Summary Report (Code: per-client HTML table) → Send Summary Email
+```
+
+**`pdfkit` in a Code node — the resolution gotcha (n8n 2.x):**
+
+n8n 2.x runs Code nodes in a **separate task-runner process** ("Task Broker on port 5679"), which resolves `require()` from its own deep `.pnpm/@n8n+task-runner/…` directory — **not** from `~/.n8n/nodes/node_modules`. So the usual "install into `~/.n8n/nodes`" advice silently fails with `Cannot find module 'pdfkit'`.
+
+The working setup:
+1. Install the module into the bind-mounted nodes dir (persists across container recreate):
+   ```bash
+   docker exec n8n sh -c 'cd /home/node/.n8n/nodes && npm install pdfkit'
+   ```
+2. Allow it **and** point the task runner at it via `NODE_PATH` (the runner inherits container env):
+   ```bash
+   docker run -d --name n8n --restart unless-stopped \
+     -p 5678:5678 \
+     -v ~/.n8n:/home/node/.n8n \
+     -e WEBHOOK_SECRET=your-secret-here \
+     -e N8N_BLOCK_ENV_ACCESS_IN_NODE=false \
+     -e NODE_FUNCTION_ALLOW_EXTERNAL=pdfkit \
+     -e NODE_PATH=/home/node/.n8n/nodes/node_modules \
+     n8nio/n8n
+   ```
+   Verify resolution from a deep dir: `docker exec -e NODE_PATH=/home/node/.n8n/nodes/node_modules n8n sh -c 'cd /usr/local/lib/node_modules/n8n && node -e "require(\"pdfkit\")"'` — fails without `NODE_PATH`, succeeds with it.
+
+> Contrast with Workflow 2's `xlsx`: in that older single-process setup, `NODE_FUNCTION_ALLOW_EXTERNAL=xlsx` alone was enough. The split task-runner is why payroll also needed `NODE_PATH`.
+
+**Generate PDF Payslip** runs in **`runOnceForEachItem`** mode, uses `require('pdfkit')`, streams the document into a buffer, and emits it as binary:
+```javascript
+const PDFDocument = require('pdfkit');
+const p = $input.item.json;
+const doc = new PDFDocument({ size: 'A4', margin: 50 });
+const chunks = [];
+doc.on('data', c => chunks.push(c));
+const done = new Promise(res => doc.on('end', res));
+// …write payslip lines (basic, allowances, OT, deductions, NET)…
+doc.end();
+await done;
+const buf = Buffer.concat(chunks);
+return { json: { ...p }, binary: { payslip: {
+  data: buf.toString('base64'), mimeType: 'application/pdf',
+  fileName: `payslip-${p.employee_id}-${p.month}.pdf` } } };
+```
+
+**Summary report** aggregates net/gross/OT per client account and renders an HTML table. For the demo run it reconciled to the same **AED 35258.55 across 8 employees** as WF-B's SIF — cross-workflow consistency.
+
+**What WF-C actually sends (it moves no money).** WF-C only *mails information* — payslips to employees and a summary to management. It does **not** send the SIF to the bank or push to Olive; those are WF-B's outputs. The full output map across both workflows:
+
+| Output | Produced by | Goes to | Mechanism |
+|--------|-------------|---------|-----------|
+| **SIF file** (actual salary disbursement) | WF-B | the bank's **WPS portal** | generated + emailed → a human uploads it |
+| **OliveEntry rows** (system of record) | WF-B | **Olive Payroll** | written to tab → manual/CSV import |
+| **PDF payslip** (info only) | WF-C | each **employee** | emailed (PDF attached) |
+| **Summary report** | WF-C | **manager** | emailed (HTML) |
+
+No step auto-moves money: the SIF is the artifact a human submits to the bank. Automation *prepares* everything; a person presses the final disbursement button — the intended human gate for payroll.
+
+---
+
+#### Debugging journey (the hard part)
+
+This system's value is less the happy path and more what broke. Four distinct failures, each with a real root cause.
+
+**Bug 1 — The 208× row multiplication.** WF-B's SIF came out with **1664 EDR rows** (should be 8) and a nonsense total. Root cause: the read nodes were chained in series — `Read Attendance (208 rows) → Read EmployeeMaster`. A Google Sheets *read* node loops over its input items, so `Read EmployeeMaster` ran once **per** attendance row (208 × 8 = 1664). Downstream, `Calculate Payroll` reads `$('Read EmployeeMaster').all()`, and `.all()` returns every item across **all** runs of a node — so it saw 1664.
+
+- The intended fix was n8n's `executeOnce` flag on the read nodes (run once, ignore extra input items). It was set — but didn't take effect, because the workflow row in the DB was corrupt (Bug 3).
+- The **robust** fix doesn't depend on `executeOnce` at all: keep the series chain (it guarantees execution order — see Bug 2) and **dedup by `employee_id` inside the Code node**:
+  ```javascript
+  const _seen = new Set();
+  const emps = $('Read EmployeeMaster').all().map(i => i.json)
+    .filter(e => { if (_seen.has(e.employee_id)) return false; _seen.add(e.employee_id); return true; });
+  ```
+  Now the output is correct by construction — even if a read multiplies, you can never emit duplicate employees. WF-C uses the same guard on `pay` (it had to: the `Payroll` tab was polluted with thousands of junk rows from the failed runs — `Read Payroll` returned 5008 rows, dedup collapsed them to 8).
+
+**Bug 2 — "Node hasn't been executed" after a premature topology fix.** A first attempt at Bug 1 restructured the reads into a parallel "star" (both reads fed by one guard, both feeding `Calculate Payroll`). That threw `Node 'Read EmployeeMaster' hasn't been executed`: **two branches converging on one Code-node input do NOT synchronize** — n8n fired `Calculate Payroll` as soon as the first branch finished, before the second read ran, and `$('…').all()` on a not-yet-run node throws. Lesson: a linear chain guarantees upstream execution order; to fan-in and synchronize you need a **Merge** node, not two wires into one input. The series-plus-dedup approach sidesteps this entirely.
+
+**Bug 3 — SQLite corruption on the macOS bind mount.** n8n's own `export:workflow` failed to parse WF-A and WF-B (`Expected ',' or '}' … at position 1363`) — two nodes' bytes were spliced together. `import:workflow` then failed with `SQLITE_CORRUPT: database disk image is malformed`. The whole DB image was damaged (a known risk of SQLite over Docker Desktop's osxfs bind mount under concurrent writes). Recovery, with zero data loss:
+```bash
+docker stop n8n
+cp ~/.n8n/database.sqlite ~/.n8n/database.corrupt.bak     # always back up first
+sqlite3 ~/.n8n/database.sqlite ".recover" | sqlite3 ~/.n8n/database.recovered.sqlite
+sqlite3 ~/.n8n/database.recovered.sqlite "PRAGMA integrity_check;"   # -> ok
+mv ~/.n8n/database.sqlite ~/.n8n/database.corrupt.old
+mv ~/.n8n/database.recovered.sqlite ~/.n8n/database.sqlite
+rm -f ~/.n8n/database.sqlite-wal ~/.n8n/database.sqlite-shm
+docker start n8n
+```
+`sqlite3 .recover` rebuilds a fresh DB from salvageable leaf pages and regenerates indexes — it passes `integrity_check` where the original couldn't. Credentials and the 7 healthy workflows survived; only the two corrupt payroll rows had to be re-imported from their clean repo JSON files (which is exactly why exporting workflows to git matters — they were the trustworthy source of truth).
+
+**Bug 4 — `SQLITE_IOERR: disk I/O error` (self-inflicted).** After recovery, the live server started throwing `SQLITE_IOERR`. Cause: **reading `database.sqlite` from the host with `python3 sqlite3` while the container held it** — two processes on one SQLite file over the osxfs bind mount = lock contention. The fix is a discipline, not a setting: **never touch the live DB from the host while the container runs.** To inspect executions/binaries offline, `docker stop n8n` first, read, then `docker start`.
+
+**Verification approach (read-only, offline):** with no REST auth and a fragile bind mount, the safe way to confirm a run is: stop the container, read `execution_entity` + `execution_data` from SQLite, decode binaries straight from `~/.n8n/binaryData/`. The decoded payslips validated as real PDFs (`file` → "PDF document, version 1.3, 1 pages"). To make manual runs persist at all, set on each payroll workflow:
+```json
+"settings": { "saveManualExecutions": true, "saveDataSuccessExecution": "all", "saveDataErrorExecution": "all" }
+```
+(Without this, manual executions may not be written to the DB — and there's nothing to verify after the fact.)
+
+---
+
+**Lessons learned (payroll-specific):**
+
+- **Read nodes on a per-item path multiply.** A Sheets/HTTP read fed N items runs N times, and `.all()` accumulates across runs. Keep reference-table reads off the streaming path, or dedup defensively in the consuming Code node. Don't rely on `executeOnce` alone — make the output correct by construction.
+- **Fan-in needs a Merge node.** Two connections into one input do not wait for each other. Use Merge to synchronize branches before a node that reads `$('…').all()`.
+- **SQLite over a macOS bind mount is fragile.** Back up `~/.n8n` before risky operations; `sqlite3 .recover` is the rescue tool; never run a second SQLite connection (host scripts) against a DB a container is using. For anything beyond local dev, prefer a Docker **named volume** (Linux-native fs, no osxfs) or Postgres.
+- **The repo JSON is the source of truth.** Because every workflow was exported to git, DB corruption was a recoverable inconvenience, not data loss. Re-import overwrote the damaged rows by `id`.
+- **Compliance files are reconciliation tests.** The WPS SIF isn't "done" because it generated — it's done when the EDR sum equals the SCR control total to the fil and the record counts match. Build the check into verification.
+- **n8n 2.x split the Code runtime.** External `require()` now resolves from the task-runner process, so `NODE_FUNCTION_ALLOW_EXTERNAL` may need a companion `NODE_PATH`. The old single-process advice (Workflow 2's `xlsx`) no longer fully applies.
+
+---
+
+#### The calculation logic, end to end (what every number means)
+
+The whole system is a pipeline that turns *raw attendance* into *money in a bank file*. Each stage adds one transformation:
+
+**Stage 1 — Intake (WF-A): free text → structured rows.**
+A timesheet arrives as a sentence (`"Site A 2026-06-10: EMP001 8h, EMP002 8h plus 2h overtime"`). Groq (an LLM) parses it into structured rows `{employee_id, date, hours, ot_hours, ot_type}`. The AI's only job is *extraction + sanity-flagging* — unknown employee IDs or impossible hours (e.g. a 16-hour shift) are pushed to an `Exceptions` tab instead of `Attendance`. Determinism (the actual pay) is never left to the AI.
+
+**Stage 2 — Payroll math (WF-B `Calculate Payroll`).** Per employee, deterministic, two-decimal:
+```
+basic        = EmployeeMaster.basic_salary
+allowances   = housing_allowance + transport_allowance
+hourlyRate   = basic / 30 / 8           // 30-day month, 8-hour day
+dailyRate    = basic / 30
+otPay        = Σ over attendance rows:  hourlyRate × ot_hours × (ot_type==='holiday' ? 1.5 : 1.25)
+daysWorked   = count of that employee's attendance rows in the month
+daysAbsent   = max(0, 26 − daysWorked)  // 26 contractual working days
+deductions   = dailyRate × daysAbsent
+gross        = basic + allowances
+net          = gross + otPay − deductions
+```
+Worked example (illustrative, fictional figures):
+- An employee with basic 4200, 26 days worked, 0 absent, 5 hours weekday OT:
+  `hourlyRate = 4200/30/8 = 17.50`; `otPay = 17.50 × 5 × 1.25 = 109.38`; `net = 4200 + allowances + 109.38 − 0`.
+- An employee who worked only 18 of 26 days: `daysAbsent = 8`; `deductions = (basic/30) × 8` is subtracted — this is the one employee whose net is meaningfully below gross.
+
+**Stage 3 — The WPS SIF (WF-B `Build SIF File`).** The bank file is a flat CSV with a strict shape:
+- One **EDR** (Employee Detail Record) per worker, *first*:
+  `EDR, labour_card, agent_id, IBAN, payPeriodStart, payPeriodEnd, daysWorked, fixedAmount, variableAmount, daysAbsent`
+  where `fixedAmount = basic + allowances − deductions` and `variableAmount = otPay`.
+- One **SCR** (Salary Control Record) *last*:
+  `SCR, employerId, employerBank, creationDate, creationTime, MMYYYY, recordCount, totalAmount, AED,`
+- **The reconciliation rule (this is the acceptance test):** `recordCount` must equal the number of EDR rows, and `totalAmount` must equal `Σ (fixedAmount + variableAmount)` across all EDRs — to the fil. Filename is 25 chars: `13-digit employerId + YYMMDD + HHMMSS` + `.sif`.
+
+**Stage 4 — Payslips + report (WF-C).** Reads the `Payroll` tab back, builds one PDF per employee via `pdfkit` (basic / allowances / OT / deductions / **NET**), emails it, and aggregates a per-client summary whose grand total must again equal the SIF total. Two independent code paths (the SIF builder and the report builder) arriving at the *same* number is the cross-check that the math is internally consistent.
+
+> **Why split fixed vs variable in the SIF?** UAE WPS distinguishes guaranteed pay (`fixed`) from earned-this-period pay (`variable` = overtime). Banks reconcile against both columns, so the EDR keeps them separate even though payroll cares about `net`.
+
+---
+
+#### How the three workflows are wired and run (orchestration)
+
+```
+            (continuous, all month)              (once per cycle)
+  WhatsApp ──► WF-A ──writes──► Google Sheet ──reads──► WF-B ──Execute Workflow──► WF-C
+   webhook     (intake+AI)      (system of record)      (payroll+SIF)             (payslips+report)
+                                                          ▲
+                                          Schedule trigger (25th 09:00)  OR  Manual trigger
+```
+
+- **A → B is coupling by *data*, not *execution*.** WF-A appends rows to the sheet; it does **not** call WF-B. This is deliberate: intake happens on every timesheet (continuously), but a full payroll run + bank file + payslip emails must happen *once per cycle*, not on every submission. The Google Sheet is the buffer between the two cadences.
+- **B → C is coupling by *execution*.** WF-B ends with an **Execute Workflow** node pointing at WF-C; WF-C's entry is an **Execute Workflow Trigger** (`inputSource: passthrough` — accept whatever B passes). When B finishes computing, it calls C in the same logical run.
+- **Two triggers on WF-B.** A **Manual Trigger** (for testing/on-demand) and a **Schedule Trigger** (monthly, the production cadence) both feed `Run Params`. Whichever fires drives the run; both chain to C.
+- **The Exceptions Guard is the automated safety gate.** Even a scheduled, unattended run refuses to compute payroll while unresolved exceptions exist for the month (unless `override_exceptions=true`) — so bad intake can't silently flow into a bank file.
+
+**So a complete cycle is:** timesheets trickle into A all month → on the 25th the Schedule fires B → B guards exceptions, reads the sheet, computes pay, writes the SIF, and calls C → C emails payslips and the summary. One scheduled event drives the entire back half; no human in the loop (option "A — full auto").
+
+---
+
+#### The debugging journey (how each failure was found and fixed)
+
+This build was *mostly* debugging, and the value is in the method: **every fix was preceded by finding the root cause from evidence — execution data, logs, or the browser console — never by guessing.**
+
+| # | Symptom | How it was found | Root cause | Fix |
+|---|---------|------------------|------------|-----|
+| 1 | SIF had **1664 EDR rows**, not 8 | Read execution_data offline; counted items per node — `Read EmployeeMaster` emitted 1664 | A Sheets *read* node fed 208 attendance items **runs once per item**; `.all()` accumulated 208×8 | Dedup employees by `employee_id` in the Code node — correct by construction |
+| 2 | `Node 'Read EmployeeMaster' hasn't been executed` | Tried a parallel "star" topology; it threw immediately | Two branches into one Code-node input **don't synchronize** — the node fired before the second read finished | Reverted to a linear chain (guarantees order) + the dedup guard |
+| 3 | `SQLITE_CORRUPT`, n8n's own export couldn't parse 2 workflows | Ran `export:workflow` — it failed at the same byte both times | Torn write on the macOS Docker **bind mount** corrupted the SQLite image | `sqlite3 .recover` → fresh DB passing `integrity_check`; re-imported the 2 damaged workflows from clean git JSON (**zero data loss**) |
+| 4 | `SQLITE_IOERR` after recovery | Correlated it with my own actions | I was reading the live DB **from the host while the container held it** — two SQLite connections on one bind-mounted file | Discipline: `docker stop` before any host-side DB read |
+| 5 | `Cannot find module 'pdfkit'` | Read the require stack — it resolved from the **task-runner**'s deep dir, not `~/.n8n/nodes` | n8n 2.x runs Code nodes in a **separate task-runner process** | `NODE_PATH=/home/node/.n8n/nodes/node_modules` (the runner inherits it) + `NODE_FUNCTION_ALLOW_EXTERNAL=pdfkit` |
+| 6 | **Workflows list empty** (but Executions/Credentials populated) | DB queries returned the rows fine → enabled DB query logging → list query returned 9 → so it had to be client-side → **browser console**: `WorkflowsView.vue:520 null.toString()` | `.recover` left **garbage in 2 workflows' date columns** (`createdAt`/`updatedAt`); the 2.25 UI does `updatedAt.toString()` with no null guard, so one bad date crashed the *entire* list render | Patched the 3 corrupt dates to valid timestamps; also filled `description` NULL→`''` |
+| 7 | `WorkflowHasIssuesError` when B called C | Read the node definition — `inputSource` defaulted to "needs a schema" | The Execute Workflow **Trigger** I added had empty params | Set `inputSource: passthrough` |
+| 8 | `EAI_AGAIN sheets.googleapis.com` | Tested DNS from inside the container — it resolved fine seconds later | Transient: ran the workflow before Docker's embedded DNS warmed up post-restart | Re-ran; (harden with `retryOnFail` on Sheets nodes) |
+
+**Two meta-lessons from #6 specifically:**
+- A DB `IS NULL` scan **lied** — the corrupt dates were non-null *garbage strings*, so they passed every null check while still failing date parsing. The **browser console stack trace** pointed straight at the field (`updatedAt.toString()`) that hours of DB forensics couldn't.
+- A red herring along the way: I first suspected the draft/publish model (`activeVersionId`) and "fixed" it — it changed nothing, because the real list query never filtered on it. **When a fix changes nothing, the hypothesis is wrong — don't pile on; re-evidence.**
+
+---
+
+#### End-to-end verification (the actual run)
+
+Proven working as one chain (executions read offline, container stopped):
+1. **WF-A** — `POST` a timesheet → Groq parsed it → `{"accepted":3,"anomalies":0}` → 3 rows appended to `Attendance`.
+2. **WF-B** (exec 270, `success`) — all 11 nodes green; `Read EmployeeMaster` dedup → 8; SIF = **8 EDR + SCR**, total **AED 35258.55** (EDR sum reconciles to the fil); ends by calling WF-C.
+3. **WF-C** (exec 271, `success`, *auto-triggered by B*) — `When Called by WF-B` received 8 items; `Read Payroll` (5024 polluted rows) → dedup → 8; **8 valid PDF payslips** (verified `%PDF-1.3`); summary report total **AED 35258.55 across 8** — matches the SIF exactly.
+
+The two independent totals matching (SIF builder in B, report builder in C) is the end-to-end correctness proof.
+
+---
+
+**Workflow files:** `payroll-wfa.json`, `payroll-wfb.json`, `payroll-wfc.json` — importable directly; bind a real Google Sheet doc ID and credentials after import.
+
+**Final state:** All three workflows verified. WF-A: 7/7 intake tests pass. WF-B: per-employee math correct, SIF = 8 EDR + SCR control, reconciles to AED 35258.55. WF-C: 8 valid PDF payslips generated via `pdfkit`, summary report reconciles to the same total. Outstanding (non-blocking): real SMTP sender (emails currently 553 on a placeholder `from`, non-fatal via `continueRegularOutput`); sheet cleanup of junk rows from the failed runs; a `run_id` column to distinguish payroll cycles (the current dedup is a band-aid for its absence).
+
+
+
+---
+
 ## Deployment Options
 
 This guide covers three ways to deploy n8n for production. Local + ngrok is fine for development but not for real clients — workflows stop when your laptop sleeps, and ngrok URLs change. Production deployment gives you a permanent HTTPS URL, always-on execution, and no dependency on your machine.

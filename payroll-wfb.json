@@ -161,7 +161,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const month = $('Run Params').first().json.month;\nconst att = $('Read Attendance').all().map(i => i.json).filter(r => String(r.date).startsWith(month));\nconst emps = $('Read EmployeeMaster').all().map(i => i.json);\nconst DAYS_IN_MONTH = 30;\nconst WORKING_DAYS = 26;\nconst out = [];\nfor (const e of emps) {\n  const rows = att.filter(r => r.employee_id === e.employee_id);\n  if (rows.length === 0) continue;\n  const basic = Number(e.basic_salary);\n  const allowances = Number(e.housing_allowance) + Number(e.transport_allowance);\n  const hourlyRate = basic / DAYS_IN_MONTH / 8;\n  const dailyRate = basic / DAYS_IN_MONTH;\n  let otPay = 0;\n  for (const r of rows) {\n    const ot = Number(r.ot_hours) || 0;\n    if (ot > 0) otPay += hourlyRate * ot * (r.ot_type === 'holiday' ? 1.5 : 1.25);\n  }\n  const daysWorked = rows.length;\n  const daysAbsent = Math.max(0, WORKING_DAYS - daysWorked);\n  const deductions = dailyRate * daysAbsent;\n  const gross = basic + allowances;\n  const net = gross + otPay - deductions;\n  out.push({ json: {\n    month, employee_id: e.employee_id, name: e.name, client_account: e.client_account,\n    basic: basic.toFixed(2), allowances: allowances.toFixed(2),\n    ot_pay: otPay.toFixed(2), deductions: deductions.toFixed(2),\n    gross: gross.toFixed(2), net: net.toFixed(2),\n    days_worked: daysWorked, days_absent: daysAbsent,\n    housing: Number(e.housing_allowance).toFixed(2), transport: Number(e.transport_allowance).toFixed(2),\n    labour_card_no: e.labour_card_no, iban: e.iban, agent_id: e.agent_id,\n  }});\n}\nreturn out;"
+        "jsCode": "const month = $('Run Params').first().json.month;\nconst att = $('Read Attendance').all().map(i => i.json).filter(r => String(r.date).startsWith(month));\nconst _seen = new Set();\nconst emps = $('Read EmployeeMaster').all().map(i => i.json).filter(e => { if (_seen.has(e.employee_id)) return false; _seen.add(e.employee_id); return true; });\nconst DAYS_IN_MONTH = 30;\nconst WORKING_DAYS = 26;\nconst out = [];\nfor (const e of emps) {\n  const rows = att.filter(r => r.employee_id === e.employee_id);\n  if (rows.length === 0) continue;\n  const basic = Number(e.basic_salary);\n  const allowances = Number(e.housing_allowance) + Number(e.transport_allowance);\n  const hourlyRate = basic / DAYS_IN_MONTH / 8;\n  const dailyRate = basic / DAYS_IN_MONTH;\n  let otPay = 0;\n  for (const r of rows) {\n    const ot = Number(r.ot_hours) || 0;\n    if (ot > 0) otPay += hourlyRate * ot * (r.ot_type === 'holiday' ? 1.5 : 1.25);\n  }\n  const daysWorked = rows.length;\n  const daysAbsent = Math.max(0, WORKING_DAYS - daysWorked);\n  const deductions = dailyRate * daysAbsent;\n  const gross = basic + allowances;\n  const net = gross + otPay - deductions;\n  out.push({ json: {\n    month, employee_id: e.employee_id, name: e.name, client_account: e.client_account,\n    basic: basic.toFixed(2), allowances: allowances.toFixed(2),\n    ot_pay: otPay.toFixed(2), deductions: deductions.toFixed(2),\n    gross: gross.toFixed(2), net: net.toFixed(2),\n    days_worked: daysWorked, days_absent: daysAbsent,\n    housing: Number(e.housing_allowance).toFixed(2), transport: Number(e.transport_allowance).toFixed(2),\n    labour_card_no: e.labour_card_no, iban: e.iban, agent_id: e.agent_id,\n  }});\n}\nreturn out;"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -353,7 +353,7 @@
       "parameters": {
         "fromEmail": "payroll@yourcompany.com",
         "toEmail": "manager@yourcompany.com",
-        "subject": "=WPS SIF file \u2014 {{ $json.edr_count }} employees, AED {{ $json.total }}",
+        "subject": "=WPS SIF file — {{ $json.edr_count }} employees, AED {{ $json.total }}",
         "text": "=Attached is the UAE WPS SIF file for the current payroll run.\n\nEmployees (EDR rows): {{ $json.edr_count }}\nTotal salaries: AED {{ $json.total }}\nFile: {{ $json.filename }}\n\nPlease upload this file to the bank's WPS portal.",
         "options": {
           "attachments": "data"
@@ -509,6 +509,45 @@
           "name": "Google Sheets account"
         }
       }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "months",
+              "triggerAtDayOfMonth": 25,
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -560,
+        200
+      ],
+      "id": "b1000000-0000-4000-8000-00000000000a",
+      "name": "Monthly Payroll Schedule"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "payrollWfC0000001",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        40
+      ],
+      "id": "b1000000-0000-4000-8000-00000000000b",
+      "name": "Run WF-C (Distribute)"
     }
   ],
   "pinData": {},
@@ -602,6 +641,11 @@
             "node": "Build SIF File",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "Run WF-C (Distribute)",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -616,12 +660,26 @@
           }
         ]
       ]
+    },
+    "Monthly Payroll Schedule": {
+      "main": [
+        [
+          {
+            "node": "Run Params",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
   "settings": {
     "executionOrder": "v1",
-    "binaryMode": "separate"
+    "binaryMode": "separate",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
   },
   "versionId": "c3000000-0000-4000-8000-000000000002",
   "meta": {

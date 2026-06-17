@@ -107,7 +107,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const month = $('Run Params').first().json.month;\nconst pay = $('Read Payroll').all().map(i => i.json).filter(r => r.month === month);\nconst emps = Object.fromEntries($('Read EmployeeMaster').all().map(i => [i.json.employee_id, i.json]));\nreturn pay.map(p => ({ json: { ...p, email: emps[p.employee_id]?.email, phone: emps[p.employee_id]?.phone } }));"
+        "jsCode": "const month = $('Run Params').first().json.month;\nconst _payAll = $('Read Payroll').all().map(i => i.json).filter(r => r.month === month);\nconst _byId = {};\nfor (const r of _payAll) _byId[r.employee_id] = r;\nconst pay = Object.values(_byId);\nconst emps = Object.fromEntries($('Read EmployeeMaster').all().map(i => [i.json.employee_id, i.json]));\nreturn pay.map(p => ({ json: { ...p, email: emps[p.employee_id]?.email, phone: emps[p.employee_id]?.phone } }));"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -136,7 +136,7 @@
       "parameters": {
         "fromEmail": "payroll@yourcompany.com",
         "toEmail": "={{ $json.email }}",
-        "subject": "=Your payslip \u2014 {{ $json.month }}",
+        "subject": "=Your payslip — {{ $json.month }}",
         "text": "=Dear {{ $json.name }},\n\nPlease find attached your payslip for {{ $json.month }}.\n\nNet pay: AED {{ $json.net }}\n\nThis is an automatically generated demo document.",
         "options": {
           "attachments": "payslip"
@@ -180,7 +180,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const rows = $('Merge + Prepare Payslips').all().map(i => i.json);\nconst byClient = {};\nfor (const r of rows) {\n  byClient[r.client_account] ??= { headcount: 0, gross: 0, ot: 0, net: 0 };\n  const c = byClient[r.client_account];\n  c.headcount++; c.gross += +r.gross; c.ot += +r.ot_pay; c.net += +r.net;\n}\nconst month = rows[0]?.month;\nlet html = `<h2>Payroll summary \u2014 ${month}</h2><table border=1 cellpadding=6><tr><th>Client</th><th>Headcount</th><th>Gross</th><th>OT</th><th>Net total</th></tr>`;\nfor (const [client, c] of Object.entries(byClient)) {\n  html += `<tr><td>${client}</td><td>${c.headcount}</td><td>${c.gross.toFixed(2)}</td><td>${c.ot.toFixed(2)}</td><td>${c.net.toFixed(2)}</td></tr>`;\n}\nhtml += `</table><p>Total payout: AED ${rows.reduce((s, r) => s + +r.net, 0).toFixed(2)} across ${rows.length} employees.</p>`;\nreturn [{ json: { html, month } }];"
+        "jsCode": "const rows = $('Merge + Prepare Payslips').all().map(i => i.json);\nconst byClient = {};\nfor (const r of rows) {\n  byClient[r.client_account] ??= { headcount: 0, gross: 0, ot: 0, net: 0 };\n  const c = byClient[r.client_account];\n  c.headcount++; c.gross += +r.gross; c.ot += +r.ot_pay; c.net += +r.net;\n}\nconst month = rows[0]?.month;\nlet html = `<h2>Payroll summary — ${month}</h2><table border=1 cellpadding=6><tr><th>Client</th><th>Headcount</th><th>Gross</th><th>OT</th><th>Net total</th></tr>`;\nfor (const [client, c] of Object.entries(byClient)) {\n  html += `<tr><td>${client}</td><td>${c.headcount}</td><td>${c.gross.toFixed(2)}</td><td>${c.ot.toFixed(2)}</td><td>${c.net.toFixed(2)}</td></tr>`;\n}\nhtml += `</table><p>Total payout: AED ${rows.reduce((s, r) => s + +r.net, 0).toFixed(2)} across ${rows.length} employees.</p>`;\nreturn [{ json: { html, month } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -215,6 +215,19 @@
         }
       },
       "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -560,
+        200
+      ],
+      "id": "c1000000-0000-4000-8000-00000000000a",
+      "name": "When Called by WF-B"
     }
   ],
   "pinData": {},
@@ -311,12 +324,26 @@
           }
         ]
       ]
+    },
+    "When Called by WF-B": {
+      "main": [
+        [
+          {
+            "node": "Run Params",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
   "settings": {
     "executionOrder": "v1",
-    "binaryMode": "separate"
+    "binaryMode": "separate",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
   },
   "versionId": "c3000000-0000-4000-8000-000000000003",
   "meta": {
