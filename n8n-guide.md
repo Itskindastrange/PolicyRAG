@@ -1764,11 +1764,15 @@ Clean rows are appended to `Attendance`; flagged rows go to the `Exceptions` tab
 
 **Node flow:**
 ```
-Manual Trigger → Run Params (month) → Read Exceptions → Exceptions Guard (block if unresolved)
+Manual Trigger ─┐
+Monthly Payroll Schedule (25th 09:00) ─┴→ Run Params (month)
+    → Read Exceptions → Exceptions Guard (block if unresolved)
     → Read Attendance → Read EmployeeMaster → Calculate Payroll
-        → Append Payroll → Build SIF File → Send SIF Email
-        → Append OliveEntry
+        ├→ Append Payroll ─┬→ Build SIF File → Send SIF Email
+        │                  └→ Run WF-C (Execute Workflow → triggers WF-C distribution)
+        └→ Append OliveEntry
 ```
+(Two triggers — Manual for on-demand/testing, Schedule for the monthly production run — both feed `Run Params`. `Run WF-C` hangs off `Append Payroll` because WF-C only needs the `Payroll` tab written.)
 
 **The salary math (per employee, deterministic):**
 ```
@@ -1803,12 +1807,15 @@ The SIF is a flat CSV the bank ingests. Structure is strict:
 
 **Node flow:**
 ```
-Manual Trigger → Run Params (month) → Read Payroll → Read EmployeeMaster
+Manual Trigger ─┐
+When Called by WF-B (Execute Workflow Trigger, inputSource: passthrough) ─┴→ Run Params (month)
+    → Read Payroll → Read EmployeeMaster
     → Merge + Prepare Payslips (join pay+employee, dedup by employee_id)
         ├── Generate PDF Payslip (Code: pdfkit, one PDF per employee)
         │      → Send Payslip Email (PDF attached) → Mock WhatsApp (httpRequest)
         └── Build Summary Report (Code: per-client HTML table) → Send Summary Email
 ```
+(WF-C runs either standalone via Manual Trigger, or — in production — invoked by WF-B's `Run WF-C` node through the Execute Workflow Trigger.)
 
 **`pdfkit` in a Code node — the resolution gotcha (n8n 2.x):**
 
