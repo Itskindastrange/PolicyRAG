@@ -14,9 +14,13 @@
 6. [Example Workflows (Step-by-Step)](#6-example-workflows-step-by-step)
 7. [Best Practices](#7-best-practices)
 8. [Common Mistakes](#8-common-mistakes)
-9. [Beginner-to-Expert Learning Path](#9-beginner-to-expert-learning-path)
-10. [Suggested POC Workflow Ideas](#10-suggested-poc-workflow-ideas)
-11. [Summary and Next Steps](#11-summary-and-next-steps)
+9. [Hands-On Workflows Built (Session Log)](#9-hands-on-workflows-built-session-log)
+    - Workflow 1 — Complaint Form → Slack routing
+    - Workflow 2 — Email attachment → Excel parse → deliver
+    - Workflow 3 — Agency AI intake pipeline
+    - Workflow 4 — Complaint + Agency pipeline (hardened)
+    - Workflow 5 — UAE Payroll Automation (3-workflow system)
+10. [Deployment Options](#10-deployment-options)
 
 ---
 
@@ -453,7 +457,7 @@ Watch for these — they catch nearly every beginner.
 
 ---
 
-## 12. Hands-On Workflows Built (Session Log)
+## 9. Hands-On Workflows Built (Session Log)
 
 Real workflows built during learning. Use as reference implementations.
 
@@ -1712,6 +1716,8 @@ No new database or cache needed — the Google Sheets log that already exists fo
 
 ### Workflow 5 — UAE Payroll Automation (3-Workflow System: Intake → Payroll Run → Distribution)
 
+> **In plain English (no technical background needed).** This system runs a company's monthly payroll automatically. (1) **Intake:** staff send timesheets by message; an AI reads them, checks for mistakes (unknown employee, impossible hours), and files clean ones — anything suspect is set aside for a human. (2) **Payroll run:** once a month it works out each person's pay (basic + allowances + overtime − absences), then produces the official **bank file** the UAE requires to pay salaries (called a *WPS SIF*) and a clean row for the company's payroll record-keeping system. (3) **Distribution:** it makes a **PDF payslip** for each employee, emails it to them, and emails a summary report to management. Two systems involved have **no way to plug in directly (no API)**, so the automation produces clean files/sheets a person loads in — and crucially, **no money moves on its own**: the automation prepares everything and a human presses the final "send to bank" button. Everything was tested end-to-end and every total reconciles to the fil (the UAE cent).
+
 **Goal:** Replicate a real end-to-end UAE payroll process in n8n. Timesheets arrive (mock WhatsApp webhook) → AI validates them → salaries are calculated → a **WPS SIF** bank file is generated → PDF payslips and a summary report are distributed. The payroll system-of-record has no API, so a clean structured Google Sheet stands in as the source of truth.
 
 **Motivation:** Built to mirror an Upwork-style payroll-automation brief: AI-assisted intake, deterministic salary math, bank-compliant file output, and document distribution — a domain where correctness (money, to the fil) matters more than cleverness.
@@ -2022,7 +2028,7 @@ The two independent totals matching (SIF builder in B, report builder in C) is t
 
 ---
 
-## Deployment Options
+## 10. Deployment Options
 
 This guide covers three ways to deploy n8n for production. Local + ngrok is fine for development but not for real clients — workflows stop when your laptop sleeps, and ngrok URLs change. Production deployment gives you a permanent HTTPS URL, always-on execution, and no dependency on your machine.
 
